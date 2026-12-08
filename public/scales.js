@@ -54,7 +54,6 @@
               'Se você assinalou qualquer um dos problemas, indique o grau de dificuldade que os mesmos lhe causaram para realizar seu trabalho, tomar conta das coisas em casa ou para se relacionar com as pessoas:',
             key: 'dif',
             scored: false,
-            showIf: (a) => [1, 2, 3, 4, 5, 6, 7, 8, 9].some((n) => (a[n] || 0) > 0),
             options: [
               { v: 0, label: 'Nenhuma dificuldade' },
               { v: 1, label: 'Alguma dificuldade' },
@@ -127,6 +126,134 @@
         lines: [`Pontuação total: ${total} / 21`],
         alerts: [],
         legend: '0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave (ponto de corte usual ≥10)',
+      };
+    },
+  };
+
+
+  // ---------------------------------------------------------------- PSQI-BR
+  const FREQ_SONO = [
+    { v: 0, label: 'Nenhuma no último mês' },
+    { v: 1, label: 'Menos de uma vez por semana' },
+    { v: 2, label: 'Uma ou duas vezes por semana' },
+    { v: 3, label: 'Três ou mais vezes na semana' },
+  ];
+  const psqi5 = (letra, text, extra) => Object.assign({ key: 'q5' + letra, label: '5' + letra, text, options: FREQ_SONO }, extra || {});
+
+  /** "HH:MM" -> minutos desde 0h */
+  function toMin(t) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(t || '');
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  function fmtHours(h) {
+    const hh = Math.floor(h + 1e-9);
+    const mm = Math.round((h - hh) * 60);
+    return `${hh}h${String(mm).padStart(2, '0')}`;
+  }
+
+  const psqi = {
+    id: 'psqi',
+    name: 'PSQI-BR — Índice de Qualidade do Sono de Pittsburgh',
+    short: 'PSQI',
+    topic: 'Sono',
+    minutes: 5,
+    instructions:
+      'As perguntas a seguir são relativas aos seus hábitos de sono durante o último mês somente. ' +
+      'Suas respostas devem indicar a lembrança mais exata da maioria dos dias e noites do último mês. Por favor, responda a todas as perguntas.',
+    sections: [
+      {
+        items: [
+          { key: 'q1', label: '1', type: 'time', text: 'Durante o último mês, quando você geralmente foi para a cama à noite?', hint: 'Hora usual de deitar' },
+          { key: 'q2', label: '2', type: 'number', min: 0, max: 600, unit: 'minutos', text: 'Durante o último mês, quanto tempo (em minutos) você geralmente levou para dormir à noite?', hint: 'Número de minutos' },
+          { key: 'q3', label: '3', type: 'time', text: 'Durante o último mês, quando você geralmente levantou de manhã?', hint: 'Hora usual de levantar' },
+          { key: 'q4', label: '4', type: 'hm', maxHours: 16, text: 'Durante o último mês, quantas horas de sono você teve por noite? (Pode ser diferente do número de horas que você ficou na cama.)', hint: 'Horas de sono por noite' },
+        ],
+      },
+      {
+        title: '5. Durante o último mês, com que frequência você teve dificuldade para dormir porque você...',
+        items: [
+          psqi5('a', 'não conseguiu adormecer em até 30 minutos'),
+          psqi5('b', 'acordou no meio da noite ou de manhã cedo'),
+          psqi5('c', 'precisou levantar para ir ao banheiro'),
+          psqi5('d', 'não conseguiu respirar confortavelmente'),
+          psqi5('e', 'tossiu ou roncou forte'),
+          psqi5('f', 'sentiu muito frio'),
+          psqi5('g', 'sentiu muito calor'),
+          psqi5('h', 'teve sonhos ruins'),
+          psqi5('i', 'teve dor'),
+          psqi5('j', 'outra(s) razão(ões). Se houver, descreva abaixo. Com que frequência, durante o último mês, você teve dificuldade para dormir devido a essa razão?', { other: true }),
+        ],
+      },
+      {
+        items: [
+          { key: 'q6', label: '6', text: 'Durante o último mês, como você classificaria a qualidade do seu sono de uma maneira geral?', options: [
+            { v: 0, label: 'Muito boa' }, { v: 1, label: 'Boa' }, { v: 2, label: 'Ruim' }, { v: 3, label: 'Muito ruim' },
+          ] },
+          { key: 'q7', label: '7', text: 'Durante o último mês, com que frequência você tomou medicamento (prescrito ou “por conta própria”) para lhe ajudar a dormir?', options: FREQ_SONO },
+          { key: 'q8', label: '8', text: 'No último mês, com que frequência você teve dificuldade para ficar acordado enquanto dirigia, comia ou participava de uma atividade social (festa, reunião de amigos, trabalho, estudo)?', options: FREQ_SONO },
+          { key: 'q9', label: '9', text: 'Durante o último mês, quão problemático foi para você manter o entusiasmo (ânimo) para fazer as coisas (suas atividades habituais)?', options: [
+            { v: 0, label: 'Nenhuma dificuldade' }, { v: 1, label: 'Um problema leve' }, { v: 2, label: 'Um problema razoável' }, { v: 3, label: 'Um grande problema' },
+          ] },
+          { key: 'q10', label: '10', scored: false, text: 'Você tem um(a) parceiro(a) [esposo(a)] ou colega de quarto?', options: [
+            { v: 0, label: 'Não' },
+            { v: 1, label: 'Parceiro ou colega, mas em outro quarto' },
+            { v: 2, label: 'Parceiro no mesmo quarto, mas em outra cama' },
+            { v: 3, label: 'Parceiro na mesma cama' },
+          ] },
+        ],
+      },
+    ],
+    score(a) {
+      const n = (k) => Number(a[k]) || 0;
+      // C1 Qualidade subjetiva
+      const c1 = n('q6');
+      // C2 Latência
+      const lat = n('q2');
+      const latPts = lat <= 15 ? 0 : lat <= 30 ? 1 : lat <= 60 ? 2 : 3;
+      const s2 = latPts + n('q5a');
+      const c2 = s2 === 0 ? 0 : s2 <= 2 ? 1 : s2 <= 4 ? 2 : 3;
+      // C3 Duração
+      const horas = n('q4');
+      const c3 = horas > 7 ? 0 : horas >= 6 ? 1 : horas >= 5 ? 2 : 3;
+      // C4 Eficiência
+      const deitar = toMin(a.q1);
+      const levantar = toMin(a.q3);
+      let noLeito = null;
+      let efic = null;
+      let c4 = 0;
+      if (deitar !== null && levantar !== null) {
+        noLeito = (levantar - deitar + 1440) % 1440 / 60;
+        efic = noLeito > 0 ? Math.min(100, (horas / noLeito) * 100) : 100;
+        c4 = efic >= 85 ? 0 : efic >= 75 ? 1 : efic >= 65 ? 2 : 3;
+      }
+      // C5 Distúrbios
+      const s5 = ['b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].reduce((t, l) => t + n('q5' + l), 0);
+      const c5 = s5 === 0 ? 0 : s5 <= 9 ? 1 : s5 <= 18 ? 2 : 3;
+      // C6 Medicação
+      const c6 = n('q7');
+      // C7 Disfunção diurna
+      const s7 = n('q8') + n('q9');
+      const c7 = s7 === 0 ? 0 : s7 <= 2 ? 1 : s7 <= 4 ? 2 : 3;
+
+      const total = c1 + c2 + c3 + c4 + c5 + c6 + c7;
+      const ruim = total > 5;
+      const lines = [
+        `Pontuação global: ${total} / 21`,
+        `C1 Qualidade subjetiva do sono: ${c1}`,
+        `C2 Latência do sono: ${c2} (latência ${lat} min; item 5a = ${n('q5a')})`,
+        `C3 Duração do sono: ${c3} (${fmtHours(horas)} de sono)`,
+        `C4 Eficiência habitual do sono: ${c4}` + (efic === null ? '' : ` (${Math.round(efic)}%; ${fmtHours(noLeito)} no leito, de ${a.q1} a ${a.q3})`),
+        `C5 Distúrbios do sono: ${c5} (soma 5b–5j = ${s5})`,
+        `C6 Uso de medicação para dormir: ${c6}`,
+        `C7 Disfunção diurna: ${c7}`,
+      ];
+      if (a.q5jt) lines.push(`Outra razão (5j): ${a.q5jt}`);
+      return {
+        headline: `${total} — ${ruim ? 'Sono de má qualidade' : 'Sono de boa qualidade'}`,
+        level: ruim ? (total >= 11 ? 3 : 2) : 0,
+        lines,
+        alerts: [],
+        legend: 'Soma dos 7 componentes (0–21). Pontuação global > 5 = sono insatisfatório (baixa qualidade do sono).',
       };
     },
   };
@@ -617,7 +744,34 @@
   }
 
   function optionsFor(scale, item) {
-    return item.options || scale.options;
+    return item.options || scale.options || [];
+  }
+
+  /** Valida respostas de campos livres (horário, número, horas). Retorna o valor limpo ou undefined. */
+  function cleanInput(item, v) {
+    if (item.type === 'time') {
+      return typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : undefined;
+    }
+    if (item.type === 'number' || item.type === 'hm') {
+      const n = typeof v === 'number' ? v : NaN;
+      const max = item.type === 'hm' ? item.maxHours : item.max;
+      return Number.isFinite(n) && n >= (item.min || 0) && n <= max ? n : undefined;
+    }
+    return undefined;
+  }
+
+  /** Texto legível de uma resposta (painel do médico). */
+  function answerLabel(scale, item, v) {
+    if (v === undefined || v === null || v === '') return undefined;
+    if (item.type === 'time') return v;
+    if (item.type === 'number') return `${v} ${item.unit || ''}`.trim();
+    if (item.type === 'hm') {
+      const h = Math.floor(v + 1e-9);
+      const m = Math.round((v - h) * 60);
+      return `${h}h${String(m).padStart(2, '0')}`;
+    }
+    const o = optionsFor(scale, item).find((x) => x.v === v);
+    return o ? o.label : undefined;
   }
 
   function isVisible(item, answers) {
@@ -628,7 +782,10 @@
   function missing(scale, answers) {
     const out = [];
     forEachItem(scale, (item, key) => {
-      if (isVisible(item, answers) && (answers[key] === undefined || answers[key] === null)) out.push(key);
+      if (!isVisible(item, answers)) return;
+      const v = answers[key];
+      const empty = item.type ? cleanInput(item, v) === undefined : v === undefined || v === null;
+      if (empty) out.push(key);
     });
     return out;
   }
@@ -639,7 +796,10 @@
     forEachItem(scale, (item, key) => {
       if (!isVisible(item, answers)) return;
       const v = answers[key];
-      if (optionsFor(scale, item).some((o) => o.v === v)) clean[key] = v;
+      if (item.type) {
+        const c = cleanInput(item, v);
+        if (c !== undefined) clean[key] = c;
+      } else if (optionsFor(scale, item).some((o) => o.v === v)) clean[key] = v;
       if (item.other && typeof answers[key + 't'] === 'string') {
         const t = answers[key + 't'].trim().slice(0, 1000);
         if (t) clean[key + 't'] = t;
@@ -648,8 +808,8 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'gad7', 'asrs18', 'toclista', 'ybocs'];
-  const SCALES = { phq9, gad7, asrs18, toclista, ybocs };
+  const ORDER = ['phq9', 'gad7', 'psqi', 'asrs18', 'toclista', 'ybocs'];
+  const SCALES = { phq9, gad7, psqi, asrs18, toclista, ybocs };
 
   function countItems(scale) {
     let c = 0;
@@ -657,7 +817,7 @@
     return c;
   }
 
-  const api = { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems };
+  const api = { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems, cleanInput, answerLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Escalas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

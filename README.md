@@ -3,7 +3,7 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas incluídas:** PHQ-9, GAD-7, ASRS-18, Lista de Sintomas do TOC e Y-BOCS.
+**Escalas incluídas:** PHQ-9, GAD-7, PSQI-BR, ASRS-18, Lista de Sintomas do TOC e Y-BOCS.
 
 ## Como funciona
 
@@ -96,9 +96,10 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 
 | Escala | Regra |
 |---|---|
-| PHQ-9 | Soma dos itens 1–9 (0–27): <5 sem sintomas · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · ≥20 graves. Alerta se o item 9 for maior que 0. A pergunta de dificuldade funcional só aparece se algum item for maior que 0. |
+| PHQ-9 | Soma dos itens 1–9 (0–27): <5 sem sintomas · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · ≥20 graves. Alerta se o item 9 for maior que 0. Inclui a pergunta de dificuldade funcional (não pontuada). |
 | GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave. |
 | ASRS-18 | Conta os itens na área sombreada da tabela original: itens 1–3, 9, 12 e 18 a partir de "De vez em quando"; os demais a partir de "Quase sempre". Parte A com 4 ou mais = sintomas altamente compatíveis. Mostra também as subescalas de desatenção e de hiperatividade/impulsividade. |
+| PSQI-BR | 7 componentes (0–3 cada) somados, de 0 a 21: qualidade subjetiva, latência, duração, eficiência (horas dormidas ÷ horas no leito), distúrbios, medicação e disfunção diurna. Pontuação global > 5 = sono de má qualidade. |
 | Lista TOC | Qualitativa: mostra os itens assinalados por categoria, os itens com grau 3–4 e as respostas abertas. |
 | Y-BOCS | Obsessões (1–5) + compulsões (6–10), de 0 a 40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
 

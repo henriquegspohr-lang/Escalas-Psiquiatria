@@ -20,7 +20,7 @@ const LINK_TTL_HOURS = Number(process.env.LINK_TTL_HOURS) || 48;
 const LOGIN_TTL_HOURS = 12;
 const MAX_LINKS = 2000;
 const MAX_BODY = 512 * 1024;
-const VALID_SCALES = new Set(['phq9', 'gad7', 'asrs18', 'toclista', 'ybocs']);
+const VALID_SCALES = new Set(['phq9', 'gad7', 'psqi', 'asrs18', 'toclista', 'ybocs']);
 
 let PASSWORD = process.env.DOCTOR_PASSWORD;
 if (!PASSWORD) {

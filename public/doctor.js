@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { el } = window.UI;
-  const { SCALES, ORDER, forEachItem, optionsFor, countItems } = window.Escalas;
+  const { SCALES, ORDER, forEachItem, countItems, answerLabel } = window.Escalas;
   const $ = (id) => document.getElementById(id);
 
   const STORE = 'aplicacoes';
@@ -243,7 +243,9 @@
   }
 
   // ------------------------------------------------------------ resultados
-  function highlight(scale, k, v) {
+  function highlight(scale, item, k, v) {
+    if (item.type || item.scored === false || typeof v !== 'number') return false;
+    if (scale.id === 'psqi') return v >= 2;
     if (typeof k !== 'number') return false;
     if (scale.isHighlighted) return scale.isHighlighted(k, v);
     if (scale.id === 'phq9' && k === 9) return v > 0;
@@ -273,10 +275,10 @@
           lastSec = secName;
         }
         const v = ans[k];
-        const opt = optionsFor(scale, item).find((o) => o.v === v);
-        const answerText = opt ? (scale.compact ? String(v) : opt.label) : '— (não se aplica)';
-        rows.push(el('tr', { class: v !== undefined && highlight(scale, k, v) ? 'hl' : '' },
-          el('td', { class: 'n', text: typeof k === 'number' ? k : '' }),
+        const lbl = answerLabel(scale, item, v);
+        const answerText = lbl === undefined ? '— (não respondido)' : scale.compact ? String(v) : lbl;
+        rows.push(el('tr', { class: v !== undefined && highlight(scale, item, k, v) ? 'hl' : '' },
+          el('td', { class: 'n', text: item.label || (typeof k === 'number' ? k : '') }),
           el('td', null, item.title ? el('strong', { text: item.title + '. ' }) : null, item.text, item.other && ans[k + 't'] ? el('div', { class: 'muted', text: '→ ' + ans[k + 't'] }) : null),
           el('td', { class: 'v', text: answerText })
         ));
@@ -328,10 +330,11 @@
       if (!scale.compact) {
         out.push('  Respostas:');
         forEachItem(scale, (item, k) => {
-          const opt = optionsFor(scale, item).find((o) => o.v === ans[k]);
-          if (!opt) return;
+          const lbl = answerLabel(scale, item, ans[k]);
+          if (lbl === undefined) return;
           const txt = item.title || item.text;
-          out.push(`   ${typeof k === 'number' ? k + '. ' : ''}${txt.length > 90 ? txt.slice(0, 87) + '…' : txt} → ${scale.id === 'ybocs' ? opt.v : opt.label}`);
+          const num = item.label || (typeof k === 'number' ? k : '');
+          out.push(`   ${num ? num + '. ' : ''}${txt.length > 90 ? txt.slice(0, 87) + '…' : txt} → ${scale.id === 'ybocs' ? ans[k] : lbl}`);
         });
       }
     });

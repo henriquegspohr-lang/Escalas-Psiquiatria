@@ -29,8 +29,19 @@ assert.match(E.SCALES.asrs18.score(asrs).headline, /4\/6.*altamente compatíveis
 // PHQ "dificuldade" só é exigida se algum item > 0
 const zeros = {};
 for (let i = 1; i <= 9; i++) zeros[i] = 0;
-assert.deepStrictEqual(E.missing(E.SCALES.phq9, zeros), []);
-assert.deepStrictEqual(E.missing(E.SCALES.phq9, { ...zeros, 1: 1 }), ['dif']);
+// PHQ: pergunta de dificuldade é sempre obrigatória
+assert.deepStrictEqual(E.missing(E.SCALES.phq9, zeros), ['dif']);
+assert.deepStrictEqual(E.missing(E.SCALES.phq9, { ...zeros, dif: 0 }), []);
+// PSQI
+const PSQI_OK = { q1: '23:00', q2: 20, q3: '07:00', q4: 6.5, q6: 1, q7: 0, q8: 1, q9: 1, q10: 0 };
+'abcdefghij'.split('').forEach((l) => (PSQI_OK['q5' + l] = 1));
+assert.deepStrictEqual(E.missing(E.SCALES.psqi, PSQI_OK), []);
+assert.deepStrictEqual(E.missing(E.SCALES.psqi, { ...PSQI_OK, q1: '25:00', q2: undefined }), ['q1', 'q2']);
+const ps = E.SCALES.psqi.score(PSQI_OK);
+assert.match(ps.headline, /^6 — Sono de má qualidade/, ps.headline);
+assert.ok(ps.lines.some((l) => /Eficiência habitual do sono: 1 \(81%; 8h00 no leito/.test(l)), ps.lines.join('\n'));
+assert.match(E.SCALES.psqi.score({ q1: '22:30', q2: 10, q3: '06:30', q4: 7.5, q5a: 0, q6: 0, q7: 0, q8: 0, q9: 0 }).headline, /^0 — Sono de boa qualidade/);
+assert.deepStrictEqual(E.sanitize(E.SCALES.psqi, { ...PSQI_OK, q2: 'x', q5jt: ' calor ' }).q5jt, 'calor');
 console.log('✓ pontuação');
 
 // --- fluxo completo
@@ -79,7 +90,19 @@ console.log('✓ pontuação');
     for (const sid of E.ORDER) {
       const scale = E.SCALES[sid];
       await pat.waitForSelector(`h1:has-text("${scale.name.split(' — ')[0]}")`);
-      if (sid === 'toclista') {
+      if (sid === 'psqi') {
+        await pat.fill('#q_psqi_q1 input[type=time]', '23:00');
+        await pat.fill('#q_psqi_q2 input[type=number]', '20');
+        await pat.fill('#q_psqi_q3 input[type=time]', '07:00');
+        const sels = await pat.$$('#q_psqi_q4 select');
+        await sels[0].selectOption('6');
+        await sels[1].selectOption('30');
+        const vals = { q6: 1, q7: 0, q8: 1, q9: 1, q10: 0 };
+        'abcdefghij'.split('').forEach((l) => (vals['q5' + l] = 1));
+        for (const [k, v] of Object.entries(vals)) await pat.check(`input[name="psqi_${k}"][value="${v}"]`, { force: true });
+        await pat.fill('#q_psqi_q5j input.other', 'barulho da rua');
+        await pat.screenshot({ path: path.join(shots, 'paciente-psqi.png'), fullPage: true });
+      } else if (sid === 'toclista') {
         await pat.check('input[name="toclista_1"][value="3"]', { force: true });
         await pat.check('input[name="toclista_21"][value="2"]', { force: true });
         await pat.fill('#q_toclista_21 input.other', 'Medo de maçanetas de hotel');
@@ -116,6 +139,9 @@ console.log('✓ pontuação');
     assert.match(res, /17 — Sintomas moderadamente graves/); // 8×2 + 1
     assert.match(res, /Item 9/);
     assert.match(res, /7 — Ansiedade leve/);
+    assert.match(res, /6 — Sono de má qualidade/);
+    assert.match(res, /barulho da rua/);
+    assert.match(res, /Dificuldade funcional: Muita dificuldade/);
     assert.match(res, /6\/6 na área sombreada/);
     assert.match(res, /20 — Moderado/);
     assert.match(res, /Medo de maçanetas de hotel/);

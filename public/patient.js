@@ -115,19 +115,66 @@
   }
 
   function fullItem(scale, item, k, a) {
-    const opts = optionsFor(scale, item);
-    const longLabels = opts.some((o) => o.label.length > 28);
     const name = `${scale.id}_${k}`;
-    return el('div', { class: 'q', id: 'q_' + name, 'data-key': k },
+    const num = item.label || (typeof k === 'number' && !item.title ? String(k) : null);
+    const head = [
       item.title ? el('div', { class: 'q-title', text: `${k}. ${item.title}` }) : null,
-      el('div', { class: 'q-text' }, (typeof k === 'number' && !item.title) ? el('span', { class: 'q-num', text: k + '.' }) : null, item.text),
-      el('div', { class: 'opts' + (longLabels ? '' : ' row'), role: 'radiogroup' },
+      el('div', { class: 'q-text' }, num ? el('span', { class: 'q-num', text: num + '.' }) : null, item.text),
+    ];
+    const box = el('div', { class: 'q', id: 'q_' + name, 'data-key': k }, head);
+    if (item.type) {
+      box.append(freeInput(scale, item, k, a));
+    } else {
+      const opts = optionsFor(scale, item);
+      const longLabels = opts.some((o) => o.label.length > 28);
+      box.append(el('div', { class: 'opts' + (longLabels ? '' : ' row'), role: 'radiogroup' },
         opts.map((o) => el('label', { class: 'opt' },
           el('input', { type: 'radio', name, value: o.v, checked: a[k] === o.v, onchange: () => setAnswer(scale, k, o.v) }),
           el('span', { text: o.label })
         ))
-      )
-    );
+      ));
+    }
+    if (item.other) box.append(otherInput(item, k, a));
+    return box;
+  }
+
+  function otherInput(item, k, a) {
+    return el('input', {
+      type: 'text', class: 'other', placeholder: 'Descreva (opcional)', maxlength: 1000, value: a[k + 't'] || '',
+      oninput: (e) => { a[k + 't'] = e.target.value; save(); },
+    });
+  }
+
+  /** Campos de horário, número e horas+minutos. */
+  function freeInput(scale, item, k, a) {
+    const set = (v) => setAnswer(scale, k, window.Escalas.cleanInput(item, v));
+    if (item.type === 'time') {
+      return el('label', { class: 'free' }, el('span', { text: item.hint }),
+        el('input', { type: 'time', value: a[k] || '', oninput: (e) => set(e.target.value), onchange: (e) => set(e.target.value) }));
+    }
+    if (item.type === 'number') {
+      return el('label', { class: 'free' }, el('span', { text: item.hint }),
+        el('div', { class: 'free-row' },
+          el('input', {
+            type: 'number', inputmode: 'numeric', min: item.min, max: item.max, step: 1, value: a[k] ?? '',
+            oninput: (e) => set(e.target.value === '' ? undefined : Math.round(Number(e.target.value))),
+          }),
+          el('span', { class: 'muted', text: item.unit })));
+    }
+    // 'hm': horas + minutos
+    const cur = a[k];
+    const curH = cur === undefined ? '' : String(Math.floor(cur + 1e-9));
+    const curM = cur === undefined ? '0' : String(Math.round((cur - Math.floor(cur + 1e-9)) * 60));
+    const hSel = el('select', { 'aria-label': 'Horas' },
+      el('option', { value: '', text: '--' }),
+      Array.from({ length: item.maxHours + 1 }, (_, h) => el('option', { value: h, selected: String(h) === curH, text: String(h) })));
+    const mSel = el('select', { 'aria-label': 'Minutos' },
+      [0, 15, 30, 45].map((m) => el('option', { value: m, selected: String(m) === curM, text: String(m).padStart(2, '0') })));
+    const update = () => set(hSel.value === '' ? undefined : Number(hSel.value) + Number(mSel.value) / 60);
+    hSel.addEventListener('change', update);
+    mSel.addEventListener('change', update);
+    return el('div', { class: 'free' }, el('span', { text: item.hint }),
+      el('div', { class: 'free-row' }, hSel, el('span', { text: 'horas e' }), mSel, el('span', { text: 'minutos' })));
   }
 
   function compactItem(scale, item, k, a) {
@@ -141,19 +188,15 @@
         ))
       )
     );
-    if (item.other) {
-      row.append(el('input', {
-        type: 'text', class: 'other', placeholder: 'Descreva (opcional)', maxlength: 1000, value: a[k + 't'] || '',
-        oninput: (e) => { a[k + 't'] = e.target.value; save(); },
-      }));
-    }
+    if (item.other) row.append(otherInput(item, k, a));
     return row;
   }
 
   function setAnswer(scale, k, v) {
-    answers[scale.id][k] = v;
+    if (v === undefined) delete answers[scale.id][k];
+    else answers[scale.id][k] = v;
     const node = document.getElementById(`q_${scale.id}_${k}`);
-    if (node) node.classList.remove('missing');
+    if (node && v !== undefined) node.classList.remove('missing');
     updateVisibility(scale);
     save();
   }
