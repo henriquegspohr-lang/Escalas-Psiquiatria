@@ -3,7 +3,7 @@ services:
   - type: web
     name: escalas-psiquiatria
     runtime: node
-    plan: starter        # plano pago "sempre ligado" (recomendado). Troque para "free" se quiser testar de graça.
+    plan: free        # plano pago "sempre ligado" (recomendado). Troque para "free" se quiser testar de graça.
     buildCommand: "true"
     startCommand: npm start
     healthCheckPath: /api/me
