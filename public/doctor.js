@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { el } = window.UI;
-  const { SCALES, ORDER, forEachItem, countItems, answerLabel } = window.Escalas;
+  const { SCALES, ORDER, forEachItem, itemsText, answerLabel } = window.Escalas;
   const $ = (id) => document.getElementById(id);
 
   const STORE = 'aplicacoes';
@@ -95,7 +95,7 @@
       picker.append(el('label', { class: 'pick' },
         el('input', { type: 'checkbox', value: id }),
         el('strong', { text: s.short }),
-        el('span', { class: 'meta', text: `${s.topic} · ${countItems(s)} itens · ~${s.minutes} min` })
+        el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` })
       ));
     });
   }

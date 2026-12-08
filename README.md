@@ -3,7 +3,7 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas incluídas:** PHQ-9, GAD-7, PSQI-BR, ASRS-18, Lista de Sintomas do TOC e Y-BOCS.
+**Escalas incluídas:** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC e Y-BOCS.
 
 ## Como funciona
 
@@ -100,6 +100,12 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave. |
 | ASRS-18 | Conta os itens na área sombreada da tabela original: itens 1–3, 9, 12 e 18 a partir de "De vez em quando"; os demais a partir de "Quase sempre". Parte A com 4 ou mais = sintomas altamente compatíveis. Mostra também as subescalas de desatenção e de hiperatividade/impulsividade. |
 | PSQI-BR | 7 componentes (0–3 cada) somados, de 0 a 21: qualidade subjetiva, latência, duração, eficiência (horas dormidas ÷ horas no leito), distúrbios, medicação e disfunção diurna. Pontuação global > 5 = sono de má qualidade. |
+| Epworth (texto SBPT) | Soma de 8 itens (0–24): ≥ 10 sonolência excessiva que deve ser investigada · ≥ 16 grave. |
+| MDQ (B-QTH) | Conta os "sim" da questão 1 (0–13). Corte brasileiro ≥ 8 (Castelo et al., 2010). Também mostra o critério original: ≥ 7, mesmo período e problema moderado/grave. |
+| HCL-32 (BV) | Conta os "sim" da questão 3 (0–32). Corte brasileiro ≥ 18 (Soares et al., 2010). Mostra também impacto, reação dos outros, duração e frequência dos "altos". |
+| AUDIT (SUPERA/Méndez 1999) | Soma (0–40): 0–7 baixo risco · 8–15 uso de risco · 16–19 uso nocivo · ≥ 20 provável dependência. Pulos do formulário: Q1 = Nunca → 9-10; Q2 + Q3 = 0 → 9-10 (itens pulados valem 0). |
+| ASSIST OMS v3.1 | Escore por substância = Q2+Q3+Q4+Q5+Q6+Q7 (tabaco sem Q5). Álcool: 0–10 nenhuma intervenção · 11–26 intervenção breve · ≥ 27 tratamento mais intensivo. Demais: 0–3 · 4–26 · ≥ 27. Alerta para uso injetável nos últimos 3 meses. |
+| Fagerström | Soma (0–10): 0–2 muito baixo · 3–4 baixo · 5 médio · 6–7 elevado · 8–10 muito elevado. |
 | Lista TOC | Qualitativa: mostra os itens assinalados por categoria, os itens com grau 3–4 e as respostas abertas. |
 | Y-BOCS | Obsessões (1–5) + compulsões (6–10), de 0 a 40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
 

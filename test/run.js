@@ -42,6 +42,47 @@ assert.match(ps.headline, /^6 — Sono de má qualidade/, ps.headline);
 assert.ok(ps.lines.some((l) => /Eficiência habitual do sono: 1 \(81%; 8h00 no leito/.test(l)), ps.lines.join('\n'));
 assert.match(E.SCALES.psqi.score({ q1: '22:30', q2: 10, q3: '06:30', q4: 7.5, q5a: 0, q6: 0, q7: 0, q8: 0, q9: 0 }).headline, /^0 — Sono de boa qualidade/);
 assert.deepStrictEqual(E.sanitize(E.SCALES.psqi, { ...PSQI_OK, q2: 'x', q5jt: ' calor ' }).q5jt, 'calor');
+// Epworth
+assert.match(E.SCALES.epworth.score(fill(E.SCALES.epworth, 2)).headline, /^16 — Sonolência excessiva grave/);
+assert.match(E.SCALES.epworth.score({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 0, 7: 0, 8: 0 }).headline, /^10 — Sonolência excessiva que deve ser investigada/);
+assert.match(E.SCALES.epworth.score({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 }).headline, /^8 — Sem sonolência/);
+// MDQ: 8 "sim" -> positivo pelo corte brasileiro; q2 só aparece com >1 sim
+const mdqA = {}; for (let i = 1; i <= 13; i++) mdqA[i] = i <= 8 ? 1 : 0;
+assert.match(E.SCALES.mdq.score({ ...mdqA, q2: 1, q3: 2 }).headline, /8\/13.*POSITIVO/);
+assert.deepStrictEqual(E.missing(E.SCALES.mdq, { ...mdqA, q3: 0 }), ['q2']);
+const mdq0 = {}; for (let i = 1; i <= 13; i++) mdq0[i] = 0;
+assert.deepStrictEqual(E.missing(E.SCALES.mdq, { ...mdq0, q3: 0 }), []);
+// HCL-32
+const hcl = { h1: 3, h2: 0, h4a: 0, h4b: 0, h4c: 0, h4d: 0, h5: 1, h6: 2, h7: 0 };
+for (let i = 1; i <= 32; i++) hcl[i] = i <= 18 ? 1 : 0;
+assert.deepStrictEqual(E.missing(E.SCALES.hcl32, hcl), []);
+assert.deepStrictEqual(E.missing(E.SCALES.hcl32, { ...hcl, h7: 1 }), ['h8']);
+assert.match(E.SCALES.hcl32.score(hcl).headline, /18\/32.*POSITIVO/);
+// AUDIT
+assert.match(E.SCALES.audit.score({ 1: 2, 2: 2, 3: 2, 4: 1, 5: 1, 6: 0, 7: 1, 8: 1, 9: 0, 10: 2 }).headline, /^12 — Zona II/);
+assert.match(E.SCALES.audit.score({ 1: 4, 2: 4, 3: 4, 4: 4, 5: 4, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0 }).headline, /^20 — Zona IV/);
+assert.deepStrictEqual(E.missing(E.SCALES.audit, { 1: 0 }), [9, 10]);                 // Q1 = Nunca → vá para 9-10
+assert.deepStrictEqual(E.missing(E.SCALES.audit, { 1: 1, 2: 0, 3: 0 }), [9, 10]);     // Q2 + Q3 = 0 → vá para 9-10
+assert.deepStrictEqual(E.missing(E.SCALES.audit, { 1: 1, 2: 1, 3: 0, 9: 0, 10: 0 }), [4, 5, 6, 7, 8]);
+assert.deepStrictEqual(Object.keys(E.sanitize(E.SCALES.audit, { 1: 0, 2: 4, 3: 4, 4: 4, 9: 4, 10: 0 })), ['1', '9', '10']);
+// ASSIST: só álcool usado
+const as = {}; 'abcdefghij'.split('').forEach((l) => (as['q1' + l] = 0));
+as.q1b = 1; as.q8 = 0;
+assert.deepStrictEqual(E.missing(E.SCALES.assist, as), ['q2b', 'q6b', 'q7b']);
+Object.assign(as, { q2b: 3, q3b: 4, q4b: 0, q5b: 0, q6b: 3, q7b: 0 });
+assert.deepStrictEqual(E.missing(E.SCALES.assist, as), []);
+assert.match(E.SCALES.assist.score(as).headline, /Álcool 10 — nenhuma intervenção/);
+assert.match(E.SCALES.assist.score({ ...as, q2b: 4 }).headline, /Álcool 11 — intervenção breve/);
+assert.match(E.SCALES.assist.score({ ...as, q2b: 6, q3b: 6, q4b: 7, q5b: 8 }).headline, /Álcool 30 — encaminhar/);
+// tabaco: 4 já é intervenção breve e Q5 não existe
+const tab = { ...as, q1a: 1, q2a: 2, q3a: 0, q4a: 0, q6a: 0, q7a: 3 };
+assert.deepStrictEqual(E.missing(E.SCALES.assist, tab), []);
+assert.ok(E.SCALES.assist.score(tab).lines.includes('Tabaco: 5 — intervenção breve'), E.SCALES.assist.score(tab).lines.join('|'));
+assert.deepStrictEqual(E.missing(E.SCALES.assist, { ...as, q2b: 0, q3b: undefined, q4b: undefined, q5b: undefined }), []); // NUNCA → pula p/ 6
+assert.match(E.SCALES.assist.score({ ...as, q8: 2 }).alerts[0], /injetáveis/);
+// Fagerström
+assert.match(E.SCALES.fagerstrom.score({ 1: 3, 2: 1, 3: 1, 4: 2, 5: 1, 6: 0 }).headline, /^8 — Dependência de grau muito elevado/);
+assert.match(E.SCALES.fagerstrom.score({ 1: 0, 2: 0, 3: 0, 4: 1, 5: 1, 6: 1 }).headline, /^3 — Dependência de grau baixo/);
 console.log('✓ pontuação');
 
 // --- fluxo completo
@@ -110,12 +151,19 @@ console.log('✓ pontuação');
         const btns = await pat.$$('text=Não tenho nenhum destes');
         for (const b of btns) await b.click();
       } else {
-        const keys = [];
-        E.forEachItem(scale, (item, k) => keys.push(k));
-        for (const k of keys) {
-          const v = sid === 'phq9' ? (k === 9 ? 1 : 2) : sid === 'asrs18' ? 3 : sid === 'ybocs' ? 2 : 1;
-          if (await pat.isVisible(`#q_${sid}_${k}`)) await pat.check(`input[name="${sid}_${k}"][value="${v}"]`, { force: true });
+        const items = [];
+        E.forEachItem(scale, (item, k) => items.push([item, k]));
+        const OLD = ['phq9', 'gad7', 'asrs18', 'ybocs'];
+        for (const [item, k] of items) {
+          if (!(await pat.isVisible(`#q_${sid}_${k}`))) continue;
+          if (item.type === 'number') { await pat.fill(`#q_${sid}_${k} input[type=number]`, '10'); continue; }
+          let v;
+          if (OLD.includes(sid)) v = sid === 'phq9' ? (k === 9 ? 1 : 2) : sid === 'asrs18' ? 3 : sid === 'ybocs' ? 2 : 1;
+          else if (sid === 'assist') v = k === 'q1b' ? 1 : String(k).startsWith('q1') ? 0 : E.optionsFor(scale, item)[1].v;
+          else v = E.optionsFor(scale, item)[0].v;
+          await pat.check(`input[name="${sid}_${k}"][value="${v}"]`, { force: true });
         }
+        if (sid === 'assist') await pat.screenshot({ path: path.join(shots, 'paciente-assist.png'), fullPage: true });
         if (sid === 'phq9') await pat.screenshot({ path: path.join(shots, 'paciente-phq9.png') });
       }
       await pat.click('#nextBtn');
@@ -145,6 +193,11 @@ console.log('✓ pontuação');
     assert.match(res, /6\/6 na área sombreada/);
     assert.match(res, /20 — Moderado/);
     assert.match(res, /Medo de maçanetas de hotel/);
+    assert.match(res, /Escala de Sonolência de Epworth/);
+    assert.match(res, /13\/13 sintomas — rastreio POSITIVO/);   // MDQ: todos "Sim"
+    assert.match(res, /32\/32 — rastreio POSITIVO para hipomania/);
+    assert.match(res, /Álcool 26 — intervenção breve/);         // ASSIST v3.1: 2+3+4+5+6+6
+    assert.match(res, /7 — Dependência de grau elevado/);            // Fagerström
     await doc.evaluate(() => { document.querySelectorAll('details.items')[0].open = true; });
     await (await doc.$('#resultView')).screenshot({ path: path.join(shots, 'medico-resultados.png') });
 

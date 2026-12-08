@@ -248,7 +248,7 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .chip { position: relative; cursor: pointer; }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .chip span {
-  width: 44px; height: 44px; display: grid; place-items: center;
+  min-width: 44px; height: 44px; padding: 0 12px; display: grid; place-items: center;
   border: 1.5px solid var(--line); border-radius: 10px; background: #fff;
   font-weight: 620; color: var(--ink-2);
 }
@@ -269,7 +269,7 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
   .card { padding: 16px; }
   .qc { grid-template-columns: 1fr; }
   .chips { justify-content: space-between; }
-  .chip span { width: 52px; }
+  .chip span { min-width: 52px; }
   .app-item { grid-template-columns: 1fr; }
 }
 
@@ -304,3 +304,6 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .free input[type='number'] { width: 120px; }
 .free-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .q .other { margin-top: 10px; }
+
+.sec-title { margin-top: 22px; }
+.q-hint { font-size: 0.85rem; color: var(--ink-2); margin: -6px 0 12px; }

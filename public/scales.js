@@ -719,6 +719,462 @@
     },
   };
 
+
+  // ---------------------------------------------------------------- Epworth
+  // Texto conforme a versão usada no consultório: SBPT — Tabelas, equações, questionários e valores de referência
+  // (Johns MW, Sleep 1991;14:540-5). Ponto de corte do formulário: ≥ 10 pontos.
+  const epworth = {
+    id: 'epworth',
+    name: 'Escala de Sonolência de Epworth',
+    short: 'Epworth',
+    topic: 'Sonolência diurna',
+    minutes: 2,
+    instructions: 'Qual possibilidade de você cochilar ou adormecer nas seguintes situações?',
+    options: [
+      { v: 0, label: '0 - nenhuma chance de cochilar' },
+      { v: 1, label: '1 - pequena chance de cochilar' },
+      { v: 2, label: '2 - moderada chance de cochilar' },
+      { v: 3, label: '3 - alta chance de cochilar' },
+    ],
+    sections: [
+      {
+        items: [
+          'Sentado e lendo',
+          'Vendo televisão',
+          'Sentado em lugar público sem atividades como sala de espera, cinema, teatro, igreja',
+          'Como passageiro de carro, trem ou metro andando por 1 hora sem parar',
+          'Deitado para descansar a tarde',
+          'Sentado e conversando com alguém',
+          'Sentado após uma refeição sem álcool',
+          'No carro parado por alguns minutos durante trânsito',
+        ].map((t) => ({ text: t })),
+      },
+    ],
+    score(a) {
+      const total = sum(a, range(1, 8));
+      let sev;
+      if (total < 10) sev = 'Sem sonolência diurna excessiva';
+      else if (total <= 15) sev = 'Sonolência excessiva que deve ser investigada';
+      else sev = 'Sonolência excessiva grave';
+      return {
+        headline: `${total} — ${sev}`,
+        level: total > 15 ? 3 : total >= 10 ? 2 : 0,
+        lines: [`Pontuação total: ${total} / 24`],
+        alerts: [],
+        legend: 'Dez ou mais pontos – sonolência excessiva que deve ser investigada (SBPT). ≥ 16: sonolência grave (Johns).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- MDQ (B-QTH)
+  // Fonte: Castelo MS, tese UFC 2012 (Anexo A); ponto de corte brasileiro ≥ 8 (Castelo et al., Rev Bras Psiquiatr 2010).
+  const SIM_NAO = [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }];
+  const mdqYes = (a) => range(1, 13).filter((n) => a[n] === 1).length;
+  const mdq = {
+    id: 'mdq',
+    name: 'MDQ — Questionário de Transtorno do Humor',
+    short: 'MDQ',
+    topic: 'Bipolaridade',
+    minutes: 4,
+    instructions: 'Responda pensando em toda a sua vida, e não apenas em como você está agora.',
+    sections: [
+      {
+        title: '1. Já ocorreu algum período na sua vida em que seu jeito de ser mudou? E que…',
+        compact: true,
+        items: [
+          '…você se sentia tão bem ou tão para cima a ponto das outras pessoas pensarem que você não estava no seu jeito normal, ou você estava tão para cima a ponto de se envolver em problemas?',
+          '…você ficava tão irritado a ponto de gritar com as pessoas ou começava brigas ou discussões?',
+          '…você se sentia muito mais confiante em você mesmo do que o normal?',
+          '…você dormia menos que de costume e nem sequer sentia falta do sono?',
+          '…você falava muito mais ou falava mais rápido que o seu normal?',
+          '…os pensamentos corriam rapidamente em sua cabeça ou você não conseguia acalmar sua mente?',
+          '…você se distraía com tanta facilidade com as coisas ao seu redor, a ponto de ter dificuldade em manter a concentração ou o foco em uma atividade?',
+          '…você se sentia com muito mais energia que o seu normal?',
+          '…você ficava muito mais ativo ou fazia muito mais coisas que o seu normal?',
+          '…você ficava mais dado com as pessoas e mais expansivo que o seu normal, por exemplo, telefonava para os amigos no meio da noite?',
+          '…você ficava mais interessado em sexo que o normal?',
+          '…você fazia coisas que não eram comuns para você ou que faziam outras pessoas pensarem que você era exagerado, bobo ou se arriscava mais?',
+          '…gastar dinheiro causava problemas para você ou para sua família?',
+        ].map((t, i) => ({ text: t, label: '1.' + (i + 1), options: SIM_NAO })),
+      },
+      {
+        items: [
+          {
+            key: 'q2', label: '2', options: SIM_NAO,
+            text: 'Se você marcou SIM em mais de uma das perguntas acima: várias delas ocorreram durante o mesmo período de tempo?',
+            showIf: (a) => mdqYes(a) > 1,
+          },
+          {
+            key: 'q3', label: '3',
+            text: 'Até que ponto o problema o afetou — como sentir-se incapaz de trabalhar, ter dificuldades com a família, com dinheiro ou problemas com a justiça, envolver-se em discussões ou brigas?',
+            options: [
+              { v: 0, label: 'Nenhum problema' },
+              { v: 1, label: 'Problema pouco grave' },
+              { v: 2, label: 'Problema mais ou menos grave' },
+              { v: 3, label: 'Problema muito grave' },
+            ],
+          },
+        ],
+      },
+    ],
+    isHighlighted: (n, v) => v === 1,
+    score(a) {
+      const yes = mdqYes(a);
+      const mesmoPeriodo = a.q2 === 1;
+      const prejuizo = a.q3 >= 2;
+      const br = yes >= 8;
+      const original = yes >= 7 && mesmoPeriodo && prejuizo;
+      const q3labels = ['Nenhum problema', 'Problema pouco grave', 'Problema mais ou menos grave', 'Problema muito grave'];
+      return {
+        headline: `${yes}/13 sintomas — ${br ? 'rastreio POSITIVO (corte brasileiro ≥ 8)' : 'abaixo do corte brasileiro (≥ 8)'}`,
+        level: br ? 3 : original ? 2 : 0,
+        lines: [
+          `Questão 1: ${yes} de 13 respostas "sim"`,
+          `Questão 2 (vários no mesmo período): ${a.q2 === undefined ? '— (não se aplica)' : mesmoPeriodo ? 'Sim' : 'Não'}`,
+          `Questão 3 (prejuízo): ${a.q3 === undefined ? '—' : q3labels[a.q3]}`,
+          `Critério da validação brasileira (≥ 8 sim): ${br ? 'positivo' : 'negativo'}`,
+          `Critério original (≥ 7 sim + mesmo período + problema moderado/grave): ${original ? 'positivo' : 'negativo'}`,
+        ],
+        alerts: [],
+        legend: 'Rastreio de transtorno bipolar. Corte brasileiro ≥ 8 (sensibilidade 0,91; especificidade 0,70 — Castelo et al., 2010).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- HCL-32 (versão brasileira)
+  // Fonte: Soares et al., Rev Bras Psiquiatr 2010;32(4) — Appendix 1 (HCL-32-BV). Corte ≥ 18.
+  const IMPACTO = [
+    { v: 3, label: 'Positivo e negativo' },
+    { v: 1, label: 'Positivo' },
+    { v: 2, label: 'Negativo' },
+    { v: 0, label: 'Nenhum impacto' },
+  ];
+  const hcl32 = {
+    id: 'hcl32',
+    name: 'HCL-32 — Questionário de Rastreamento de Hipomania',
+    itemsText: '32 itens + 8 questões',
+    short: 'HCL-32',
+    topic: 'Bipolaridade (hipomania)',
+    minutes: 7,
+    instructions:
+      'Em diferentes períodos durante a vida todos sentem mudanças ou oscilações em energia, atividade e humor (“altos e baixos” ou “para cima e para baixo”). ' +
+      'O objetivo deste questionário é o de avaliar as características dos períodos “altos” ou “para cima”.',
+    sections: [
+      {
+        items: [
+          {
+            key: 'h1', label: '1', text: 'Antes de tudo, como você está se sentindo hoje comparado ao seu estado habitual?',
+            options: [
+              'Muito pior do que o habitual', 'Pior do que o habitual', 'Um pouco pior do que o habitual',
+              'Nem melhor nem pior do que o habitual', 'Um pouco melhor do que o habitual', 'Melhor do que o habitual', 'Muito melhor do que o habitual',
+            ].map((label, v) => ({ v, label })),
+          },
+          {
+            key: 'h2', label: '2',
+            text: 'Como você é normalmente, comparado com outras pessoas? Independente de como você se sente hoje, comparando com outras pessoas, meu nível de atividade, energia e humor…',
+            options: ['…sempre são mais para estáveis e equilibrados.', '…geralmente são maiores.', '…geralmente são menores.', '…repetidamente exibem períodos de altos e baixos.']
+              .map((label, v) => ({ v, label })),
+          },
+        ],
+      },
+      {
+        title: '3. Por favor, tente lembrar de um período em que você esteve num estado “para cima”. Como você se sentia na época?',
+        prompt: 'Por favor, responda a todos estes enunciados, independente do seu estado atual. Em tal estado:',
+        compact: true,
+        items: [
+          'Eu precisava de menos sono',
+          'Eu me sentia com mais energia e mais ativo(a)',
+          'Eu estava mais autoconfiante',
+          'Eu apreciava mais o meu trabalho',
+          'Eu estava mais sociável (fazia mais ligações telefônicas, saía mais)',
+          'Eu queria viajar ou viajava mais',
+          'Eu tinha tendência a dirigir mais rápido ou me arriscar mais enquanto dirigia',
+          'Eu gastava mais ou gastava dinheiro demais',
+          'Eu me arriscava mais em minha vida diária (no meu trabalho e/ou outras atividades)',
+          'Eu estava fisicamente mais ativo(a) (esporte, etc.)',
+          'Eu planejava mais atividades e projetos',
+          'Eu tinha mais ideias, eu estava mais criativo(a)',
+          'Eu ficava menos tímido(a) ou inibido(a)',
+          'Eu usava roupas/maquiagem mais coloridas e extravagantes',
+          'Eu queria encontrar ou de fato me encontrava com mais pessoas',
+          'Eu estava mais interessado(a) em sexo e/ou tinha desejo sexual aumentado',
+          'Eu paquerava mais e/ou estava sexualmente mais ativo(a)',
+          'Eu falava mais',
+          'Eu pensava mais rápido',
+          'Eu fazia mais piadas ou trocadilhos quando falava',
+          'Eu me distraía com mais facilidade',
+          'Eu me envolvia em muitas coisas novas',
+          'Meus pensamentos pulavam de assunto rapidamente',
+          'Eu fazia coisas mais rapidamente e/ou com maior facilidade',
+          'Eu ficava mais impaciente e/ou ficava irritado(a) mais facilmente',
+          'Eu podia ser cansativo(a) ou irritante para os outros',
+          'Eu me envolvia em mais discussões e disputas',
+          'Meu humor estava melhor, mais otimista',
+          'Eu bebia mais café',
+          'Eu fumava mais cigarros',
+          'Eu bebia mais álcool',
+          'Eu usava mais drogas (sedativos, ansiolíticos, estimulantes, entre outros)',
+        ].map((t, i) => ({ text: t, label: '3.' + (i + 1), options: SIM_NAO })),
+      },
+      {
+        title: '4. O impacto dos seus “altos” em vários aspectos de sua vida foi:',
+        items: ['Vida familiar', 'Vida social', 'Trabalho', 'Lazer'].map((t, i) => ({ key: 'h4' + 'abcd'[i], label: '4' + 'abcd'[i], text: t, options: IMPACTO, scored: false })),
+      },
+      {
+        items: [
+          {
+            key: 'h5', label: '5', scored: false,
+            text: 'Qual foi a reação e os comentários das pessoas sobre seus “altos”? Como as pessoas próximas a você reagiram ou comentaram seus “altos”?',
+            options: [
+              'Positivamente (encorajando ou apoiando)', 'Neutros', 'Negativamente (preocupadas, aborrecidas, irritadas, críticas)',
+              'Positivamente e negativamente', 'Nenhuma reação',
+            ].map((label, v) => ({ v, label })),
+          },
+          {
+            key: 'h6', label: '6', scored: false, text: 'Via de regra, qual foi a duração de seus “altos” (em média)?',
+            options: ['1 dia', '2–3 dias', '4–7 dias', 'Maior que 1 semana', 'Maior que 1 mês', 'Não posso julgar / não sei'].map((label, v) => ({ v, label })),
+          },
+          { key: 'h7', label: '7', scored: false, text: 'Você sentiu tais “altos” nos últimos doze meses?', options: SIM_NAO },
+          {
+            key: 'h8', label: '8', scored: false, type: 'number', min: 0, max: 365, unit: 'dias', hint: 'Levando todos em conta, foi de cerca de',
+            text: 'Se sim, por favor, estime quantos dias você passou nestes “altos” durante os últimos doze meses.',
+            showIf: (a) => a.h7 === 1,
+          },
+        ],
+      },
+    ],
+    isHighlighted: (n, v) => v === 1,
+    score(a) {
+      const yes = range(1, 32).filter((n) => a[n] === 1).length;
+      const pos = yes >= 18;
+      const imp = (k) => (IMPACTO.find((o) => o.v === a[k]) || {}).label || '—';
+      const opt = (k) => {
+        const it = hcl32.sections.flatMap((s) => s.items).find((i) => i.key === k);
+        return (it.options.find((o) => o.v === a[k]) || {}).label || '—';
+      };
+      const lines = [
+        `Itens "sim" (questão 3): ${yes} de 32 (positivo se ≥ 18)`,
+        `Hoje, comparado ao habitual: ${opt('h1')}`,
+        `Comparado a outras pessoas: ${opt('h2')}`,
+        `Impacto — família: ${imp('h4a')} · social: ${imp('h4b')} · trabalho: ${imp('h4c')} · lazer: ${imp('h4d')}`,
+        `Reação das pessoas: ${opt('h5')}`,
+        `Duração média dos “altos”: ${opt('h6')}`,
+        `“Altos” nos últimos 12 meses: ${a.h7 === 1 ? `Sim (cerca de ${a.h8 ?? '?'} dias)` : a.h7 === 0 ? 'Não' : '—'}`,
+      ];
+      return {
+        headline: `${yes}/32 — ${pos ? 'rastreio POSITIVO para hipomania (≥ 18)' : 'abaixo do ponto de corte (≥ 18)'}`,
+        level: pos ? 3 : yes >= 14 ? 1 : 0,
+        lines,
+        alerts: [],
+        legend: 'Corte da versão brasileira ≥ 18 (sensibilidade 0,75; especificidade 0,58 para TB vs. TDM — Soares et al., 2010). Outras versões usam 14–15.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- AUDIT
+  // Texto conforme a versão brasileira reproduzida em Int J Sci Dent (UFF), 2018, Tabela 1.
+  const FREQ_AUDIT = ['Nunca', 'Menos que uma vez por mês', 'Uma vez por mês', 'Uma vez por semana', 'Quase todos os dias'].map((label, v) => ({ v, label }));
+  const NAO_SIM_ANO = [
+    { v: 0, label: 'Não' },
+    { v: 2, label: 'Sim, mas não nos últimos 12 meses' },
+    { v: 4, label: 'Sim, nos últimos 12 meses' },
+  ];
+  // Texto conforme SUPERA/UNIFESP — adaptação brasileira de Méndez EB et al. (UFPel, 1999).
+  // Pulos do formulário: Q1 = Nunca → vá para 9-10; soma de Q2 + Q3 = 0 → vá para 9-10. Itens pulados valem 0.
+  const auditBebe = (a) => a[1] !== 0;
+  const auditPula4a8 = (a) => !auditBebe(a) || (a[2] === 0 && a[3] === 0);
+  const audit = {
+    id: 'audit',
+    name: 'AUDIT — Teste para Identificação de Problemas Relacionados ao Uso de Álcool',
+    short: 'AUDIT',
+    topic: 'Álcool',
+    minutes: 3,
+    instructions:
+      'As perguntas a seguir são sobre o seu consumo de álcool ao longo dos últimos 12 meses. ' +
+      'Responda a quantidade em “doses”. EQUIVALÊNCIAS — 1 “DOSE” (contém 14g de álcool puro): ' +
+      'CERVEJA: 1 lata ou 1 copo de chope (350 ml) = 1 “DOSE”; 1 garrafa (600 ml) = 2 “DOSES”; 1 garrafa (1 litro) = 3 “DOSES”. ' +
+      'VINHO: 1 taça (140 ml) = 1 “DOSE”; 1 garrafa (750 ml) = 5 “DOSES”. ' +
+      'CACHAÇA, VODCA, UÍSQUE ou CONHAQUE: “meio copo americano” (60 ml) = 1,5 “DOSES”; 1 garrafa (1 litro) = 25 “DOSES”. ' +
+      'UÍSQUE, RUM, LICOR etc.: 1 “dose de dosador” (40 ml) = 1 “DOSE”.',
+    sections: [
+      {
+        items: [
+          {
+            text: 'Com que frequência você toma bebidas alcoólicas?',
+            options: ['Nunca', 'Mensalmente ou menos', 'De 2 a 4 vezes por mês', 'De 2 a 3 vezes por semana', '4 ou mais vezes por semana'].map((label, v) => ({ v, label })),
+          },
+          {
+            text: 'Nas ocasiões em que bebe, quantas doses você consome tipicamente ao beber?',
+            options: ['1 ou 2', '3 ou 4', '5 ou 6', '7, 8 ou 9', '10 ou mais'].map((label, v) => ({ v, label })),
+            showIf: auditBebe,
+          },
+          { text: 'Com que frequência você toma “seis ou mais doses” de uma vez?', options: FREQ_AUDIT, showIf: auditBebe },
+          { text: 'Quantas vezes, ao longo dos últimos 12 meses, você achou que não conseguiria parar de beber uma vez tendo começado?', options: FREQ_AUDIT, showIf: (a) => !auditPula4a8(a) },
+          { text: 'Quantas vezes, ao longo dos últimos 12 meses, por causa do álcool, não conseguiu fazer o que era esperado de você?', options: FREQ_AUDIT, showIf: (a) => !auditPula4a8(a) },
+          { text: 'Quantas vezes, ao longo dos últimos 12 meses, você precisou beber pela manhã para se sentir bem ao longo do dia, após ter bebido no dia anterior?', options: FREQ_AUDIT, showIf: (a) => !auditPula4a8(a) },
+          { text: 'Quantas vezes, ao longo dos últimos 12 meses, você se sentiu culpado ou com remorso depois de ter bebido?', options: FREQ_AUDIT, showIf: (a) => !auditPula4a8(a) },
+          { text: 'Quantas vezes, ao longo dos últimos 12 meses, você foi incapaz de lembrar o que aconteceu devido à bebida?', options: FREQ_AUDIT, showIf: (a) => !auditPula4a8(a) },
+          { text: 'Alguma vez na vida você já causou ferimentos ou prejuízos a você mesmo ou a outra pessoa após ter bebido?', options: NAO_SIM_ANO },
+          { text: 'Alguma vez na vida algum parente, amigo, médico ou outro profissional da saúde já se preocupou com o fato de você beber ou sugeriu que você parasse?', options: NAO_SIM_ANO },
+        ],
+      },
+    ],
+    score(a) {
+      const total = sum(a, range(1, 10));
+      let zona;
+      if (total <= 7) zona = 'Zona I — baixo risco ou abstêmio';
+      else if (total <= 15) zona = 'Zona II — uso de risco';
+      else if (total <= 19) zona = 'Zona III — uso nocivo';
+      else zona = 'Zona IV — provável dependência';
+      const lines = [
+        `Pontuação total: ${total} / 40`,
+        `Consumo (itens 1–3): ${sum(a, [1, 2, 3])} · Sintomas de dependência (4–6): ${sum(a, [4, 5, 6])} · Problemas (7–10): ${sum(a, [7, 8, 9, 10])}`,
+      ];
+      if (a[1] === 0) lines.push('Q1 = Nunca: questões 2 a 8 puladas (pontuam 0), conforme o formulário.');
+      else if (a[2] === 0 && a[3] === 0) lines.push('Q2 + Q3 = 0: questões 4 a 8 puladas (pontuam 0), conforme o formulário.');
+      return {
+        headline: `${total} — ${zona}`,
+        level: total >= 20 ? 4 : total >= 16 ? 3 : total >= 8 ? 2 : 0,
+        lines,
+        alerts: [],
+        legend: '0–7 baixo risco · 8–15 uso de risco · 16–19 uso nocivo · ≥ 20 provável dependência (Babor et al., OMS).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- ASSIST OMS v3.1
+  // Texto conforme SUPERA/UNIFESP — adaptação brasileira de Henrique IFS et al., Rev Assoc Med Bras 2004;50:199-206.
+  // Pontuação ponderada da v3.1. Para tabaco a questão 5 não é pontuada (nem perguntada).
+  const SUBST = [
+    ['a', 'Tabaco', 'derivados do tabaco', 'cigarro, charuto, cachimbo, fumo de corda'],
+    ['b', 'Álcool', 'bebidas alcoólicas', 'cerveja, vinho, champanhe, licor, pinga, uísque, vodca, vermutes, caninha, rum, tequila, gim'],
+    ['c', 'Maconha', 'maconha', 'baseado, erva, liamba, diamba, birra, fuminho, fumo, mato, bagulho, pango, manga-rosa, massa, haxixe, skank etc.'],
+    ['d', 'Cocaína, crack', 'cocaína, crack', 'coca, pó, branquinha, nuvem, farinha, neve, pedra, cachimbo, brilho'],
+    ['e', 'Anfetaminas ou êxtase', 'anfetaminas ou êxtase', 'estimulantes, como anfetaminas: bolinhas, rebites, bifetamina, moderine, MDMA'],
+    ['f', 'Inalantes', 'inalantes', 'solventes, cola de sapateiro, tinta, esmalte, corretivo, verniz, tíner, clorofórmio, tolueno, gasolina, éter, lança-perfume, cheirinho da loló'],
+    ['g', 'Hipnóticos/sedativos', 'hipnóticos/sedativos', 'ansiolíticos, tranquilizantes, barbitúricos, fenobarbital, pentobarbital, benzodiazepínicos, diazepam'],
+    ['h', 'Alucinógenos', 'alucinógenos', 'LSD, chá de lírio, ácido, passaporte, mescalina, peiote, cacto'],
+    ['i', 'Opioides/opiáceos', 'opioides/opiáceos', 'morfina, codeína, ópio, heroína, elixir, metadona, meperidina, propoxifeno'],
+    ['j', 'Outras', 'outras', ''],
+  ];
+  const FREQ_LABELS = ['NUNCA', '1 OU 2 VEZES', 'MENSALMENTE', 'SEMANALMENTE', 'DIARIAMENTE OU QUASE TODOS OS DIAS'];
+  const freqW = (vals) => FREQ_LABELS.map((label, i) => ({ v: vals[i], label }));
+  const ASSIST_Q2 = freqW([0, 2, 3, 4, 6]);
+  const ASSIST_Q3 = freqW([0, 3, 4, 5, 6]);
+  const ASSIST_Q4 = freqW([0, 4, 5, 6, 7]);
+  const ASSIST_Q5 = freqW([0, 5, 6, 7, 8]);
+  const NUNCA_3M = [
+    { v: 0, label: 'NÃO, nunca' },
+    { v: 6, label: 'SIM, nos últimos 3 meses' },
+    { v: 3, label: 'SIM, mas NÃO nos últimos 3 meses' },
+  ];
+  const usou = (a, l) => a['q1' + l] === 1;
+  const usou3m = (a, l) => usou(a, l) && (a['q2' + l] || 0) > 0;
+  const substText = (l, txt) => (l === 'j' ? 'outras (a que você especificou)' : txt);
+  const assistQ = (q, title, options, cond, skip) => ({
+    title,
+    items: SUBST.filter(([l]) => !(skip || []).includes(l)).map(([l, , txt]) => ({
+      key: q + l, label: l, text: substText(l, txt), options, showIf: (a) => cond(a, l),
+    })),
+  });
+  const assist = {
+    id: 'assist',
+    name: 'ASSIST (OMS v3.1) — Questionário para triagem do uso de álcool, tabaco e outras substâncias',
+    itemsText: '8 questões',
+    short: 'ASSIST',
+    topic: 'Álcool e outras drogas',
+    minutes: 5,
+    instructions:
+      'As perguntas são sobre o uso de substâncias, somente uso não prescrito pelo médico. Primeiro, marque quais você já usou na vida; ' +
+      'as perguntas seguintes aparecem apenas para as substâncias que você marcar.',
+    sections: [
+      {
+        title: '1. Na sua vida qual(is) desta(s) substância(s) você já usou? (somente uso não prescrito pelo médico)',
+        compact: true,
+        items: SUBST.map(([l, , txt, pop]) => ({
+          key: 'q1' + l, label: l, text: l === 'j' ? 'outras; especificar:' : `${txt} (${pop})`, other: l === 'j',
+          options: [{ v: 0, label: 'Não' }, { v: 1, label: 'Sim' }],
+        })),
+      },
+      assistQ('q2', '2. Durante os três últimos meses, com que frequência você utilizou essa(s) substância(s) que mencionou?', ASSIST_Q2, usou),
+      assistQ('q3', '3. Durante os três últimos meses, com que frequência você teve um forte desejo ou urgência em consumir?', ASSIST_Q3, usou3m),
+      assistQ('q4', '4. Durante os três últimos meses, com que frequência o seu consumo resultou em problemas de saúde, sociais, legais ou financeiros?', ASSIST_Q4, usou3m),
+      assistQ('q5', '5. Durante os três últimos meses, com que frequência, por causa do seu uso, você deixou de fazer coisas que eram normalmente esperadas de você?', ASSIST_Q5, usou3m, ['a']),
+      assistQ('q6', '6. Há amigos, parentes ou outra pessoa que tenha demonstrado preocupação com seu uso?', NUNCA_3M, usou),
+      assistQ('q7', '7. Alguma vez você já tentou controlar, diminuir ou parar o uso e não conseguiu?', NUNCA_3M, usou),
+      {
+        items: [{
+          key: 'q8', label: '8', text: 'Alguma vez você já usou drogas por injeção? (Somente uso não prescrito pelo médico)',
+          options: [{ v: 0, label: 'NÃO, nunca' }, { v: 2, label: 'SIM, nos últimos 3 meses' }, { v: 1, label: 'SIM, mas NÃO nos últimos 3 meses' }],
+        }],
+      },
+    ],
+    score(a) {
+      const n = (k) => Number(a[k]) || 0;
+      const res = [];
+      SUBST.forEach(([l, nome]) => {
+        if (!usou(a, l)) return;
+        const qs = l === 'a' ? ['q2', 'q3', 'q4', 'q6', 'q7'] : ['q2', 'q3', 'q4', 'q5', 'q6', 'q7'];
+        const sc = qs.reduce((t, q) => t + n(q + l), 0);
+        const lim = l === 'b' ? 10 : 3;
+        const nivel = sc <= lim ? 0 : sc <= 26 ? 1 : 2;
+        const cls = ['nenhuma intervenção', 'intervenção breve', 'encaminhar para tratamento mais intensivo'][nivel];
+        res.push({ nome: l === 'j' && a.q1jt ? `Outras (${a.q1jt})` : nome, sc, nivel, cls });
+      });
+      res.sort((x, y) => y.nivel - x.nivel || y.sc - x.sc);
+      const alerts = [];
+      if (a.q8 === 2) alerts.push('Uso de drogas injetáveis nos últimos 3 meses — avaliar padrão de uso: ≤ 1×/semana ou < 3 dias seguidos → intervenção breve; > 1×/semana ou > 3 dias seguidos → intervenção mais aprofundada e tratamento intensivo.');
+      const lines = res.length ? res.map((r) => `${r.nome}: ${r.sc} — ${r.cls}`) : ['Nenhuma substância usada na vida.'];
+      if (a.q8 === 1) lines.push('Uso injetável na vida, mas não nos últimos 3 meses.');
+      const top = res[0];
+      return {
+        headline: top ? `${top.nome} ${top.sc} — ${top.cls}` : 'Nenhum uso relatado',
+        level: !top ? 0 : top.nivel === 2 ? 4 : top.nivel === 1 ? 3 : 1,
+        lines,
+        alerts,
+        legend: 'Escore por substância = Q2 + Q3 + Q4 + Q5 + Q6 + Q7 (tabaco sem Q5). Álcool: 0–10 nenhuma intervenção · 11–26 intervenção breve · ≥ 27 tratamento mais intensivo. Demais substâncias: 0–3 · 4–26 · ≥ 27 (ASSIST OMS v3.1).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- Fagerström (FTND)
+  // Fonte: Pietrobon et al., Rev HCPA 2007;27(3) — Quadro 1; item 6 conforme Projeto Acolhe/USP.
+  const fagerstrom = {
+    id: 'fagerstrom',
+    name: 'Teste de Fagerström para Dependência à Nicotina',
+    short: 'Fagerström',
+    topic: 'Tabaco',
+    minutes: 2,
+    instructions: 'Responda pensando no seu hábito atual de fumar.',
+    sections: [
+      {
+        items: [
+          { text: 'Quanto tempo após acordar você fuma seu primeiro cigarro?', options: [
+            { v: 3, label: 'Dentro de 5 minutos' }, { v: 2, label: 'Entre 6 e 30 minutos' }, { v: 1, label: 'Entre 31 e 60 minutos' }, { v: 0, label: 'Após 60 minutos' },
+          ] },
+          { text: 'Você acha difícil não fumar em lugares proibidos, como igrejas, ônibus, etc.?', options: [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }] },
+          { text: 'Qual cigarro do dia traz mais satisfação?', options: [{ v: 1, label: 'O primeiro da manhã' }, { v: 0, label: 'Outros' }] },
+          { text: 'Quantos cigarros você fuma por dia?', options: [
+            { v: 0, label: 'Menos de 10' }, { v: 1, label: 'De 11 a 20' }, { v: 2, label: 'De 21 a 30' }, { v: 3, label: 'Mais de 31' },
+          ] },
+          { text: 'Você fuma mais frequentemente pela manhã?', options: [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }] },
+          { text: 'Você fuma mesmo doente, quando precisa ficar de cama a maior parte do tempo?', options: [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }] },
+        ],
+      },
+    ],
+    score(a) {
+      const total = sum(a, range(1, 6));
+      const grau = total <= 2 ? 'Muito baixo' : total <= 4 ? 'Baixo' : total === 5 ? 'Médio' : total <= 7 ? 'Elevado' : 'Muito elevado';
+      return {
+        headline: `${total} — Dependência de grau ${grau.toLowerCase()}`,
+        level: total >= 8 ? 4 : total >= 6 ? 3 : total === 5 ? 2 : total >= 3 ? 1 : 0,
+        lines: [`Pontuação total: ${total} / 10 — grau de dependência: ${grau}`],
+        alerts: [],
+        legend: '0–2 muito baixo · 3–4 baixo · 5 médio · 6–7 elevado · 8–10 muito elevado',
+      };
+    },
+  };
+
   // ---------------------------------------------------------------- utilidades
   function range(a, b) {
     const out = [];
@@ -808,8 +1264,12 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'gad7', 'psqi', 'asrs18', 'toclista', 'ybocs'];
-  const SCALES = { phq9, gad7, psqi, asrs18, toclista, ybocs };
+  const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs'];
+  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs };
+
+  function itemsText(scale) {
+    return scale.itemsText || `${countItems(scale)} itens`;
+  }
 
   function countItems(scale) {
     let c = 0;
@@ -817,7 +1277,7 @@
     return c;
   }
 
-  const api = { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems, cleanInput, answerLabel };
+  const api = { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems, itemsText, cleanInput, answerLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Escalas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

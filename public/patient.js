@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems } = window.Escalas;
+  const { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, itemsText } = window.Escalas;
   const { el } = window.UI;
   const app = document.getElementById('app');
   const stepLabel = document.getElementById('stepLabel');
@@ -59,7 +59,7 @@
       el('div', { class: 'card' },
         el('h1', { text: 'Olá!' }),
         el('p', { text: `Seu médico pediu que você responda ${scales.length === 1 ? 'a um questionário' : `a ${scales.length} questionários`}. Leva cerca de ${minutes} minutos.` }),
-        el('ul', null, scales.map((s) => el('li', { text: `${s.short} (${countItems(s)} perguntas)` }))),
+        el('ul', null, scales.map((s) => el('li', { text: `${s.short} (${itemsText(s)})` }))),
         el('p', { class: 'muted small', text: 'Não existem respostas certas ou erradas: responda com sinceridade, pensando em como você tem se sentido. Suas respostas são enviadas de forma criptografada diretamente ao seu médico e não ficam gravadas neste site.' }),
         el('div', { class: 'btn-row' }, el('button', { class: 'btn primary', onclick: () => { step = 0; save(); render(); } }, 'Começar'))
       )
@@ -76,32 +76,32 @@
     if (scale.scaleHint) nodes.push(el('div', { class: 'scale-hint', text: 'Escala: ' + scale.scaleHint }));
 
     let lastCat = null;
-    let block = null;
-    let sectionKeys = [];
-    forEachItem(scale, (item, k, sec, si, ii) => {
-      if (ii === 0) {
-        if (scale.compact) {
-          const head = el('div', { class: 'block-head' });
-          if (sec.category !== lastCat) head.append(el('div', { class: 'cat', text: sec.category }));
-          lastCat = sec.category;
-          if (sec.title) head.append(el('div', { class: 'sub', text: sec.title }));
-          if (sec.prompt) head.append(el('div', { class: 'prompt', text: sec.prompt }));
-          nodes.push(head);
-          block = el('div', { class: 'block' });
-          sectionKeys = [];
-          const keys = sectionKeys;
-          nodes.push(block);
-          if (scale.allowZeroFill) {
-            nodes.push(el('div', { class: 'btn-row', style: 'margin:6px 0 0' },
-              el('button', { class: 'btn ghost sm', type: 'button', onclick: () => zeroFill(scale, keys) }, 'Não tenho nenhum destes → marcar 0 nos que faltam')));
-          }
-        } else if (sec.title) {
-          nodes.push(el('h2', { style: 'margin-top:22px', text: sec.title }));
-        }
+    scale.sections.forEach((sec, si) => {
+      const compact = scale.compact || sec.compact;
+      const wrap = el('section', { class: 'sec-wrap', id: `sec_${scale.id}_${si}` });
+      nodes.push(wrap);
+      if (scale.compact) {
+        const head = el('div', { class: 'block-head' });
+        if (sec.category !== lastCat) head.append(el('div', { class: 'cat', text: sec.category }));
+        lastCat = sec.category;
+        if (sec.title) head.append(el('div', { class: 'sub', text: sec.title }));
+        if (sec.prompt) head.append(el('div', { class: 'prompt', text: sec.prompt }));
+        wrap.append(head);
+      } else {
+        if (sec.title) wrap.append(el('h2', { class: 'sec-title', text: sec.title }));
+        if (sec.prompt) wrap.append(el('p', { class: 'muted', text: sec.prompt }));
       }
-      sectionKeys.push(k);
-      const q = scale.compact ? compactItem(scale, item, k, a) : fullItem(scale, item, k, a);
-      if (block && scale.compact) block.append(q); else nodes.push(q);
+      const block = compact ? el('div', { class: 'block' }) : wrap;
+      if (compact) wrap.append(block);
+      const keys = [];
+      sectionItems(scale, si).forEach(({ item, k }) => {
+        keys.push(k);
+        block.append(compact ? compactItem(scale, item, k, a) : fullItem(scale, item, k, a));
+      });
+      if (scale.allowZeroFill) {
+        wrap.append(el('div', { class: 'btn-row', style: 'margin:6px 0 0' },
+          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => zeroFill(scale, keys) }, 'Não tenho nenhum destes → marcar 0 nos que faltam')));
+      }
     });
 
     const isLast = step === scales.length - 1;
@@ -177,10 +177,17 @@
       el('div', { class: 'free-row' }, hSel, el('span', { text: 'horas e' }), mSel, el('span', { text: 'minutos' })));
   }
 
+  /** Itens (com suas chaves) de uma seção. */
+  function sectionItems(scale, si) {
+    const out = [];
+    forEachItem(scale, (item, k, sec, s) => { if (s === si) out.push({ item, k }); });
+    return out;
+  }
+
   function compactItem(scale, item, k, a) {
     const name = `${scale.id}_${k}`;
     const row = el('div', { class: 'qc', id: 'q_' + name, 'data-key': k },
-      el('div', { class: 'q-text' }, el('span', { class: 'q-num', text: k + '.' }), item.text),
+      el('div', { class: 'q-text' }, el('span', { class: 'q-num', text: (item.label || k) + '.' }), item.text),
       el('div', { class: 'chips', role: 'radiogroup', 'aria-label': item.text },
         optionsFor(scale, item).map((o) => el('label', { class: 'chip' },
           el('input', { type: 'radio', name, value: o.v, checked: a[k] === o.v, onchange: () => setAnswer(scale, k, o.v) }),
@@ -216,10 +223,20 @@
   }
 
   function updateVisibility(scale) {
-    forEachItem(scale, (item, k) => {
-      if (!item.showIf) return;
-      const node = document.getElementById(`q_${scale.id}_${k}`);
-      if (node) node.classList.toggle('hidden', !isVisible(item, answers[scale.id]));
+    const a = answers[scale.id];
+    scale.sections.forEach((sec, si) => {
+      let anyConditional = false;
+      let anyVisible = false;
+      sectionItems(scale, si).forEach(({ item, k }) => {
+        const vis = isVisible(item, a);
+        if (item.showIf) {
+          anyConditional = true;
+          document.getElementById(`q_${scale.id}_${k}`)?.classList.toggle('hidden', !vis);
+        }
+        if (vis) anyVisible = true;
+      });
+      // Esconde a seção inteira (com o título) quando nenhuma pergunta dela se aplica.
+      if (anyConditional) document.getElementById(`sec_${scale.id}_${si}`)?.classList.toggle('hidden', !anyVisible);
     });
   }
 
