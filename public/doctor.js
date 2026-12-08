@@ -1,0 +1,354 @@
+(function () {
+  'use strict';
+  const { el } = window.UI;
+  const { SCALES, ORDER, forEachItem, optionsFor, countItems } = window.Escalas;
+  const $ = (id) => document.getElementById(id);
+
+  const STORE = 'aplicacoes';
+  const POLL_MS = 5000;
+  let apps = load();
+  let openId = null;
+  let pollTimer = null;
+
+  // ------------------------------------------------------------ armazenamento (apenas nesta aba)
+  function load() {
+    try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch { return []; }
+  }
+  function persist() {
+    try { sessionStorage.setItem(STORE, JSON.stringify(apps)); } catch {}
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, {
+      cache: 'no-store',
+      ...opts,
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'escalas', ...(opts.headers || {}) },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+    });
+    if (r.status === 401 && !path.endsWith('/login')) { showLogin(); throw new Error('unauthorized'); }
+    let data = null;
+    try { data = await r.json(); } catch {}
+    if (!r.ok) throw Object.assign(new Error((data && data.error) || 'Erro'), { status: r.status });
+    return data;
+  }
+
+  function toast(msg) {
+    const t = el('div', { class: 'toast', role: 'status', text: msg });
+    document.body.append(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  async function copy(text, msg = 'Copiado!') {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(msg);
+    } catch {
+      window.prompt('Copie o texto abaixo:', text);
+    }
+  }
+
+  const fmtTime = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const linkFor = (a) => `${location.origin}/responder#${a.id}.${a.key}`;
+
+  // ------------------------------------------------------------ login
+  function showLogin() {
+    stopPolling();
+    $('mainView').hidden = true;
+    $('loginView').hidden = false;
+    $('logoutBtn').classList.add('hidden');
+    $('password').focus();
+  }
+  function showMain() {
+    $('loginView').hidden = true;
+    $('mainView').hidden = false;
+    $('logoutBtn').classList.remove('hidden');
+    renderPicker();
+    renderList();
+    startPolling();
+  }
+
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('loginMsg').textContent = '';
+    try {
+      await api('/api/login', { method: 'POST', body: { password: $('password').value } });
+      $('password').value = '';
+      showMain();
+    } catch (err) {
+      $('loginMsg').textContent = err.message;
+    }
+  });
+
+  $('logoutBtn').addEventListener('click', async () => {
+    if (apps.some((a) => a.result) && !confirm('Sair apaga os resultados desta aba. Continuar?')) return;
+    try { await api('/api/logout', { method: 'POST' }); } catch {}
+    await clearAll(true);
+    showLogin();
+  });
+
+  // ------------------------------------------------------------ nova aplicação
+  function renderPicker() {
+    const picker = $('picker');
+    if (picker.childElementCount) return;
+    ORDER.forEach((id) => {
+      const s = SCALES[id];
+      picker.append(el('label', { class: 'pick' },
+        el('input', { type: 'checkbox', value: id }),
+        el('strong', { text: s.short }),
+        el('span', { class: 'meta', text: `${s.topic} · ${countItems(s)} itens · ~${s.minutes} min` })
+      ));
+    });
+  }
+
+  $('createBtn').addEventListener('click', async () => {
+    const scales = [...document.querySelectorAll('#picker input:checked')].map((i) => i.value);
+    const msg = $('createMsg');
+    msg.textContent = '';
+    if (!scales.length) { msg.textContent = 'Selecione ao menos uma escala.'; return; }
+    if (!window.E2E.available()) {
+      msg.textContent = 'Este navegador não permite criptografia aqui. Acesse o site por HTTPS.';
+      return;
+    }
+    $('createBtn').disabled = true;
+    try {
+      const { id, expiresAt } = await api('/api/doctor/links', { method: 'POST', body: { scales } });
+      const key = await window.E2E.newKey();
+      const a = { id, key, scales, label: $('label').value.trim(), createdAt: Date.now(), expiresAt, status: 'pending', result: null };
+      apps.unshift(a);
+      persist();
+      $('label').value = '';
+      document.querySelectorAll('#picker input:checked').forEach((i) => (i.checked = false));
+      showNewLink(a);
+      renderList();
+    } catch (err) {
+      if (err.message !== 'unauthorized') msg.textContent = err.message;
+    } finally {
+      $('createBtn').disabled = false;
+    }
+  });
+
+  function whatsappHref(a) {
+    const text = `Olá! Por favor, responda aos questionários neste link antes da nossa consulta:\n${linkFor(a)}`;
+    return 'https://wa.me/?text=' + encodeURIComponent(text);
+  }
+
+  function showNewLink(a) {
+    const link = linkFor(a);
+    $('newLink').replaceChildren(
+      el('div', { class: 'linkbox' },
+        el('code', { text: link }),
+        el('button', { class: 'btn primary', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link'),
+        el('a', { class: 'btn', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp')
+      ),
+      el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${Math.round((a.expiresAt - a.createdAt) / 3600e3)} horas e pode ser respondido uma única vez. Os resultados aparecerão abaixo automaticamente.` })
+    );
+  }
+
+  // ------------------------------------------------------------ lista
+  function statusBadge(a) {
+    if (a.result) return el('span', { class: 'badge received', text: 'Respondido' });
+    if (a.status === 'missing') return el('span', { class: 'badge missing', text: 'Expirado / indisponível' });
+    if (a.status === 'error') return el('span', { class: 'badge missing', text: 'Erro ao abrir' });
+    return el('span', { class: 'badge pending', text: 'Aguardando paciente' });
+  }
+
+  function renderList() {
+    const list = $('list');
+    $('clearAllBtn').classList.toggle('hidden', !apps.length);
+    if (!apps.length) {
+      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda. Gere um link acima.' }));
+      return;
+    }
+    list.replaceChildren(...apps.map((a) => el('div', { class: 'card app-item' },
+      el('div', null,
+        el('div', { class: 'title' }, a.label || 'Paciente sem identificação', ' ', statusBadge(a)),
+        el('div', { class: 'scales', text: `${a.scales.map((s) => SCALES[s].short).join(' · ')} — criado em ${fmtTime(a.createdAt)}${a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` })
+      ),
+      el('div', { class: 'btn-row' },
+        a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
+        !a.result && a.status === 'pending' ? el('button', { class: 'btn sm', type: 'button', onclick: () => copy(linkFor(a), 'Link copiado!') }, 'Copiar link') : null,
+        el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar')
+      )
+    )));
+  }
+
+  async function remove(id) {
+    const a = apps.find((x) => x.id === id);
+    if (a && a.result && !confirm('Apagar estes resultados? Esta ação não pode ser desfeita.')) return;
+    try { await api('/api/doctor/links/' + id, { method: 'DELETE' }); } catch {}
+    apps = apps.filter((x) => x.id !== id);
+    if (openId === id) { openId = null; $('resultView').replaceChildren(); }
+    persist();
+    renderList();
+  }
+
+  async function clearAll(silent) {
+    if (!silent && !confirm('Apagar todas as aplicações e resultados desta sessão?')) return;
+    await Promise.all(apps.map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
+    apps = [];
+    openId = null;
+    $('resultView').replaceChildren();
+    persist();
+    renderList();
+  }
+  $('clearAllBtn').addEventListener('click', () => clearAll(false));
+
+  // ------------------------------------------------------------ busca de resultados
+  function startPolling() {
+    stopPolling();
+    poll();
+    pollTimer = setInterval(poll, POLL_MS);
+  }
+  function stopPolling() {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  }
+
+  let polling = false;
+  async function poll() {
+    const pending = apps.filter((a) => !a.result && a.status === 'pending');
+    if (!pending.length || polling) return;
+    polling = true;
+    try {
+      const st = await api('/api/doctor/status', { method: 'POST', body: { ids: pending.map((a) => a.id) } });
+      let changed = false;
+      for (const a of pending) {
+        if (st[a.id] === 'missing') { a.status = 'missing'; changed = true; }
+        if (st[a.id] === 'submitted') { await fetchResult(a); changed = true; }
+      }
+      if (changed) { persist(); renderList(); updateTitle(); }
+    } catch {} finally {
+      polling = false;
+    }
+  }
+
+  async function fetchResult(a) {
+    try {
+      const payload = await api('/api/doctor/links/' + a.id);
+      const data = await window.E2E.decrypt(a.key, payload);
+      a.result = data;
+      a.status = 'received';
+      a.unseen = true;
+      // Resultado já está neste navegador: apaga a cópia cifrada do servidor.
+      api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {});
+      toast(`Respostas recebidas${a.label ? ' — ' + a.label : ''}`);
+    } catch (err) {
+      if (err.message !== 'unauthorized') a.status = 'error';
+    }
+  }
+
+  function updateTitle() {
+    const n = apps.filter((a) => a.unseen).length;
+    document.title = (n ? `(${n}) ` : '') + 'Escalas — Painel do médico';
+  }
+
+  // ------------------------------------------------------------ resultados
+  function highlight(scale, k, v) {
+    if (typeof k !== 'number') return false;
+    if (scale.isHighlighted) return scale.isHighlighted(k, v);
+    if (scale.id === 'phq9' && k === 9) return v > 0;
+    return v >= 2;
+  }
+
+  function openResult(id) {
+    const a = apps.find((x) => x.id === id);
+    if (!a || !a.result) return;
+    openId = id;
+    a.unseen = false;
+    persist();
+    updateTitle();
+    renderList();
+    const r = a.result;
+    const view = $('resultView');
+    const scaleNodes = r.scales.filter((s) => SCALES[s]).map((sid) => {
+      const scale = SCALES[sid];
+      const ans = r.answers[sid] || {};
+      const sc = scale.score(ans);
+      const rows = [];
+      let lastSec = null;
+      forEachItem(scale, (item, k, sec) => {
+        const secName = [sec.category, sec.title].filter(Boolean).join(' — ');
+        if (secName && secName !== lastSec) {
+          rows.push(el('tr', { class: 'sec' }, el('td', { colspan: 3, text: secName })));
+          lastSec = secName;
+        }
+        const v = ans[k];
+        const opt = optionsFor(scale, item).find((o) => o.v === v);
+        const answerText = opt ? (scale.compact ? String(v) : opt.label) : '— (não se aplica)';
+        rows.push(el('tr', { class: v !== undefined && highlight(scale, k, v) ? 'hl' : '' },
+          el('td', { class: 'n', text: typeof k === 'number' ? k : '' }),
+          el('td', null, item.title ? el('strong', { text: item.title + '. ' }) : null, item.text, item.other && ans[k + 't'] ? el('div', { class: 'muted', text: '→ ' + ans[k + 't'] }) : null),
+          el('td', { class: 'v', text: answerText })
+        ));
+      });
+      return el('div', { class: 'result-scale' },
+        el('div', { class: 'result-head' },
+          el('h3', { text: scale.name }),
+          el('span', { class: `badge l${sc.level}`, text: sc.headline })
+        ),
+        sc.alerts.map((t) => el('div', { class: 'notice danger', text: '⚠ ' + t })),
+        el('ul', { class: 'result-lines' }, sc.lines.map((l) => el('li', { text: l }))),
+        el('div', { class: 'legend', text: sc.legend }),
+        el('details', { class: 'items' },
+          el('summary', { text: 'Ver respostas item a item' }),
+          el('table', { class: 'answers' },
+            el('thead', null, el('tr', null, el('th', { text: '#' }), el('th', { text: 'Item' }), el('th', { text: 'Resposta' }))),
+            el('tbody', null, rows)
+          )
+        )
+      );
+    });
+
+    view.replaceChildren(el('div', { class: 'card' },
+      el('div', { class: 'btn-row list-head' },
+        el('h2', { class: 'm0', text: 'Resultados' + (a.label ? ' — ' + a.label : '') }),
+        el('div', { class: 'btn-row' },
+          el('button', { class: 'btn sm', type: 'button', onclick: () => copy(summaryText(a), 'Resumo copiado para colar no prontuário') }, 'Copiar resumo'),
+          el('button', { class: 'btn sm', type: 'button', onclick: () => { document.querySelectorAll('details.items').forEach((d) => (d.open = true)); window.print(); } }, 'Imprimir / PDF'),
+          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openId = null; view.replaceChildren(); renderList(); } }, 'Fechar')
+        )
+      ),
+      el('div', { class: 'result-meta', text: `Respondido em ${new Date(r.submittedAt).toLocaleString('pt-BR')}` }),
+      scaleNodes
+    ));
+    view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function summaryText(a) {
+    const r = a.result;
+    const out = [];
+    out.push(`Escalas autoaplicadas${a.label ? ' — ' + a.label : ''} — respondidas em ${new Date(r.submittedAt).toLocaleString('pt-BR')}`);
+    r.scales.filter((s) => SCALES[s]).forEach((sid) => {
+      const scale = SCALES[sid];
+      const ans = r.answers[sid] || {};
+      const sc = scale.score(ans);
+      out.push('', `${scale.short}: ${sc.headline}`);
+      sc.alerts.forEach((t) => out.push('  ⚠ ' + t));
+      sc.lines.forEach((l) => out.push('  ' + l));
+      if (!scale.compact) {
+        out.push('  Respostas:');
+        forEachItem(scale, (item, k) => {
+          const opt = optionsFor(scale, item).find((o) => o.v === ans[k]);
+          if (!opt) return;
+          const txt = item.title || item.text;
+          out.push(`   ${typeof k === 'number' ? k + '. ' : ''}${txt.length > 90 ? txt.slice(0, 87) + '…' : txt} → ${scale.id === 'ybocs' ? opt.v : opt.label}`);
+        });
+      }
+    });
+    return out.join('\n');
+  }
+
+  // ------------------------------------------------------------ início
+  window.addEventListener('beforeunload', (e) => {
+    if (apps.length) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  (async function init() {
+    try {
+      const me = await api('/api/me');
+      me.authed ? showMain() : showLogin();
+    } catch {
+      showLogin();
+    }
+  })();
+})();

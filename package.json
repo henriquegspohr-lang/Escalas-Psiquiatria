@@ -1,0 +1,13 @@
+{
+  "name": "escalas-psiquiatria",
+  "version": "1.0.0",
+  "description": "Aplicação de escalas psiquiátricas por link, com resultados visíveis apenas ao médico e sem armazenamento permanente.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/run.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

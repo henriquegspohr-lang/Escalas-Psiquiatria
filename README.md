@@ -1,0 +1,128 @@
+# Escalas — aplicação de escalas psiquiátricas por link
+
+Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
+já pontuados, sem que nada fique salvo.
+
+**Escalas incluídas:** PHQ-9, GAD-7, ASRS-18, Lista de Sintomas do TOC e Y-BOCS.
+
+## Como funciona
+
+1. O médico entra no painel (`/`) com a senha.
+2. Escolhe as escalas e, se quiser, uma identificação do paciente. A identificação fica só no
+   navegador do médico e não é enviada ao servidor. Depois clica em **Gerar link**.
+3. Envia o link ao paciente (botão de copiar ou de WhatsApp).
+4. O paciente responde no celular ou no computador. No fim, ele vê apenas "Respostas enviadas",
+   sem escores.
+5. O resultado aparece sozinho no painel, já pontuado e interpretado, com alertas (por exemplo,
+   o item 9 do PHQ-9). Há botões para **Copiar resumo** para o prontuário e para **Imprimir / PDF**.
+
+## Privacidade (nada é salvo)
+
+- **Sem banco de dados e sem arquivos.** O servidor guarda tudo apenas na memória e só pelo tempo
+  necessário.
+- **Criptografia de ponta a ponta.** O navegador do paciente criptografa as respostas
+  (AES-GCM 256) antes de enviá-las. A chave fica apenas no link, depois do `#`, e os navegadores
+  nunca enviam essa parte ao servidor. Por isso o servidor não consegue ler as respostas.
+- Quando o painel do médico recebe o resultado, a cópia cifrada é **apagada do servidor**.
+- Os resultados ficam só na aba do painel (`sessionStorage`). **Ao fechar a aba, tudo some.**
+  Por isso, copie para o prontuário o que precisar.
+- Cada link vale **uma única resposta** e expira em 48 h (ajustável). Reiniciar o servidor apaga tudo.
+
+> ⚠️ Mantenha a aba do painel aberta até o paciente responder. Se você fechar a aba antes, a chave
+> daquele link se perde e o resultado não poderá mais ser lido. Basta gerar um novo link.
+
+## Rodar no computador (para testar)
+
+Precisa do [Node.js](https://nodejs.org) 18 ou mais recente. O projeto não tem dependências.
+
+```bash
+DOCTOR_PASSWORD="sua-senha-forte" npm start
+```
+
+Depois abra http://localhost:3000. A página do paciente é aberta pelo link gerado.
+
+Para o paciente responder de outro aparelho, o site precisa estar publicado na internet com **HTTPS**,
+porque a criptografia do navegador só funciona em HTTPS.
+
+## Publicar na internet (passo a passo, cerca de 10 minutos)
+
+O projeto já vem configurado para o **Render** (arquivo `render.yaml`). Você só precisa de duas contas
+gratuitas, no GitHub e no Render.
+
+### 1. Colocar os arquivos no GitHub
+1. Crie uma conta em https://github.com, se ainda não tiver.
+2. Clique em **+** (canto superior direito) → **New repository**.
+   - Nome: `escalas-psiquiatria`
+   - Marque **Private**.
+   - Clique em **Create repository**.
+3. Na página do repositório vazio, clique no link **uploading an existing file**.
+4. Descompacte o `.zip` no seu computador e arraste **todo o conteúdo da pasta** `escalas-psiquiatria`
+   (os arquivos `server.js`, `package.json`, `render.yaml` e as pastas `public` e `test`)
+   para a página. Arraste o conteúdo, não a pasta em si.
+5. Clique em **Commit changes**.
+
+### 2. Publicar no Render
+1. Crie uma conta em https://render.com e entre com a opção **GitHub**.
+2. Clique em **New +** → **Blueprint**.
+3. Autorize o acesso ao repositório `escalas-psiquiatria` e selecione-o.
+4. O Render lê o `render.yaml` e pede o valor de **DOCTOR_PASSWORD**. Digite a senha que você vai usar
+   para entrar no painel. Use uma senha forte, com pelo menos 12 caracteres.
+5. Clique em **Apply** / **Deploy**. Em 1 ou 2 minutos aparece o endereço do site, algo como
+   `https://escalas-psiquiatria.onrender.com`.
+6. Abra esse endereço, entre com a senha e pronto.
+
+**Plano:** o `render.yaml` usa o plano **Starter** (cerca de US$ 7/mês), que fica sempre ligado. Para
+testar de graça, troque `plan: starter` por `plan: free`. Atenção: o plano gratuito "dorme" após
+15 minutos sem acesso, o que apaga os links pendentes. Com o painel aberto, porém, ele se mantém acordado.
+
+**Para mudar a senha depois:** no Render, abra o serviço → **Environment** → edite `DOCTOR_PASSWORD`
+→ **Save**. O site reinicia, e isso apaga os links pendentes.
+
+**Endereço próprio (opcional):** no Render, abra o serviço → **Settings** → **Custom Domains**, para usar
+algo como `escalas.seuconsultorio.com.br`.
+
+**Outros serviços:** há também um `Dockerfile`, que funciona em Railway, Fly.io ou em qualquer servidor
+com Docker. Use sempre **uma única instância** e **HTTPS**.
+
+### Variáveis de ambiente
+
+| Variável          | Padrão | Descrição                                                      |
+|-------------------|--------|----------------------------------------------------------------|
+| `DOCTOR_PASSWORD` | —      | Senha do painel. Sem ela, uma senha temporária aparece no log.  |
+| `PORT`            | 3000   | Porta HTTP.                                                    |
+| `LINK_TTL_HOURS`  | 48     | Validade dos links não respondidos.                            |
+
+## Pontuação utilizada
+
+| Escala | Regra |
+|---|---|
+| PHQ-9 | Soma dos itens 1–9 (0–27): <5 sem sintomas · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · ≥20 graves. Alerta se o item 9 for maior que 0. A pergunta de dificuldade funcional só aparece se algum item for maior que 0. |
+| GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave. |
+| ASRS-18 | Conta os itens na área sombreada da tabela original: itens 1–3, 9, 12 e 18 a partir de "De vez em quando"; os demais a partir de "Quase sempre". Parte A com 4 ou mais = sintomas altamente compatíveis. Mostra também as subescalas de desatenção e de hiperatividade/impulsividade. |
+| Lista TOC | Qualitativa: mostra os itens assinalados por categoria, os itens com grau 3–4 e as respostas abertas. |
+| Y-BOCS | Obsessões (1–5) + compulsões (6–10), de 0 a 40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
+
+As escalas são instrumentos de apoio e não substituem a avaliação clínica.
+
+## Testes
+
+```bash
+npm test
+```
+
+O teste confere a pontuação e, se o Playwright estiver instalado, roda o fluxo completo no navegador:
+médico → paciente → médico.
+
+## Estrutura
+
+```
+server.js            servidor HTTP, sem dependências, com dados só em memória
+public/index.html    painel do médico
+public/doctor.js
+public/responder.html  página do paciente
+public/patient.js
+public/scales.js     texto das escalas e regras de pontuação
+public/crypto.js     criptografia AES-GCM no navegador
+public/ui.js, style.css
+test/run.js
+```

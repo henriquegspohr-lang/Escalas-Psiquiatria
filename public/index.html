@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Escalas — Painel do médico</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="inner">
+      <div class="brand"><div class="brand-mark">Ψ</div><span>Escalas — Painel do médico</span></div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm hidden" id="logoutBtn" type="button">Sair</button>
+    </div>
+  </header>
+
+  <main class="wrap" id="loginView" hidden>
+    <div class="card login-card">
+      <h1>Entrar</h1>
+      <p class="muted small">Área restrita ao médico.</p>
+      <form id="loginForm">
+        <label class="field"><span>Senha</span><input type="password" id="password" autocomplete="current-password" required></label>
+        <p class="small" id="loginMsg" role="alert"></p>
+        <button class="btn primary" type="submit">Entrar</button>
+      </form>
+    </div>
+  </main>
+
+  <main class="wrap" id="mainView" hidden>
+    <div class="notice warn no-print">
+      <strong>Nada fica salvo.</strong> Os links e resultados existem só nesta aba do navegador. Ao fechá-la, tudo é apagado —
+      copie para o prontuário o que precisar. Mantenha esta aba aberta até o paciente responder.
+    </div>
+
+    <section class="card no-print" id="newCard">
+      <h2>Nova aplicação</h2>
+      <label class="field">
+        <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador, não é enviada ao servidor)</span></span>
+        <input type="text" id="label" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
+      </label>
+      <p class="pick-label">Escalas que o paciente deve preencher</p>
+      <div class="scale-picker" id="picker"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="createBtn" type="button">Gerar link</button>
+        <span class="small" id="createMsg" role="alert"></span>
+      </div>
+      <div id="newLink"></div>
+    </section>
+
+    <section class="no-print">
+      <div class="btn-row list-head">
+        <h2 class="m0">Aplicações desta sessão</h2>
+        <button class="btn ghost sm danger hidden" id="clearAllBtn" type="button">Apagar tudo</button>
+      </div>
+      <div class="app-list" id="list"></div>
+    </section>
+
+    <section id="resultView"></section>
+  </main>
+
+  <script src="/ui.js"></script>
+  <script src="/scales.js"></script>
+  <script src="/crypto.js"></script>
+  <script src="/doctor.js"></script>
+</body>
+</html>

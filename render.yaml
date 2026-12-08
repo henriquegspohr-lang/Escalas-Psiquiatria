@@ -1,0 +1,17 @@
+# Configuração automática para o Render (New > Blueprint).
+services:
+  - type: web
+    name: escalas-psiquiatria
+    runtime: node
+    plan: starter        # plano pago "sempre ligado" (recomendado). Troque para "free" se quiser testar de graça.
+    buildCommand: "true"
+    startCommand: npm start
+    healthCheckPath: /api/me
+    numInstances: 1      # os dados ficam na memória: use sempre uma única instância
+    envVars:
+      - key: DOCTOR_PASSWORD
+        sync: false      # o Render pede para você digitar a senha na criação
+      - key: LINK_TTL_HOURS
+        value: "48"
+      - key: NODE_VERSION
+        value: "22"
