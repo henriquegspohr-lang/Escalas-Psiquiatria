@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { el } = window.UI;
-  const { SCALES, ORDER, forEachItem, itemsText, answerLabel } = window.Escalas;
+  const { SCALES, ORDER, forEachItem, itemsText, answerLabel, isVisible, optionsFor } = window.Escalas;
   const $ = (id) => document.getElementById(id);
 
   const STORE = 'aplicacoes';
@@ -9,6 +9,7 @@
   let apps = load();
   let openId = null;
   let pollTimer = null;
+  let openAccess = false;
 
   // ------------------------------------------------------------ armazenamento (apenas nesta aba)
   function load() {
@@ -61,7 +62,7 @@
   function showMain() {
     $('loginView').hidden = true;
     $('mainView').hidden = false;
-    $('logoutBtn').classList.remove('hidden');
+    $('logoutBtn').classList.toggle('hidden', openAccess);
     renderPicker();
     renderList();
     startPolling();
@@ -305,7 +306,8 @@
       el('div', { class: 'btn-row list-head' },
         el('h2', { class: 'm0', text: 'Resultados' + (a.label ? ' — ' + a.label : '') }),
         el('div', { class: 'btn-row' },
-          el('button', { class: 'btn sm', type: 'button', onclick: () => copy(summaryText(a), 'Resumo copiado para colar no prontuário') }, 'Copiar resumo'),
+          el('button', { class: 'btn sm', type: 'button', onclick: () => copy(resultText(a), 'Resultado copiado') }, 'Copiar resultado'),
+          el('button', { class: 'btn sm', type: 'button', onclick: () => copy(itemsCompactText(a), 'Itens copiados') }, 'Copiar item a item'),
           el('button', { class: 'btn sm', type: 'button', onclick: () => { document.querySelectorAll('details.items').forEach((d) => (d.open = true)); window.print(); } }, 'Imprimir / PDF'),
           el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openId = null; view.replaceChildren(); renderList(); } }, 'Fechar')
         )
@@ -316,27 +318,124 @@
     view.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  function summaryText(a) {
+  // ------------------------------------------------------------ textos para copiar
+  // Texto simples, sem tabelas nem emojis: cola bem em prontuário eletrônico, e-mail e WhatsApp.
+  function headerLines(a, what) {
+    const d = new Date(a.result.submittedAt).toLocaleDateString('pt-BR');
+    return [`${what} · ${d}${a.label ? ' · ' + a.label : ''}`, ''];
+  }
+  const scaleIds = (r) => r.scales.filter((s) => SCALES[s]);
+  const cut = (t, n = 60) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+  // Detalhe curto (opcional) que acompanha o resultado de algumas escalas.
+  const pick = (lines, re) => lines.map((l) => re.exec(l)).filter(Boolean);
+  const BRIEF = {
+    phq9: (sc) => pick(sc.lines, /^Dificuldade funcional: (.+)/).map((m) => `dificuldade funcional: ${m[1].toLowerCase()}`)[0],
+    psqi: (sc) => { const c = pick(sc.lines, /^C\d [^:]+: (\d)/).map((m) => m[1]); return c.length ? `componentes C1–C7: ${c.join(' · ')}` : ''; },
+    asrs18: (sc) => pick(sc.lines, /^(Desatenção|Hiperatividade\/impulsividade) \([^)]*\): (\d+ de \d+)/).map((m) => `${m[1].split('/')[0].toLowerCase()} ${m[2].replace(' de ', '/')}`).join(' · '),
+    ybocs: (sc) => pick(sc.lines, /^(Obsessões|Compulsões): (\d+)/).map((m) => `${m[1].toLowerCase()} ${m[2]}`).join(' · '),
+    assist: (sc) => (sc.lines.length > 1 ? sc.lines.join(' · ') : ''),
+  };
+  const shortAlert = (t) => t.split(' — ')[0].replace(/\.$/, '');
+
+  /** Resultado final: uma linha por escala (+ alerta e um detalhe curto, quando houver). */
+  function resultText(a) {
     const r = a.result;
+    const out = headerLines(a, 'RESULTADO DAS ESCALAS');
+    scaleIds(r).forEach((sid) => {
+      const scale = SCALES[sid];
+      const sc = scale.score(r.answers[sid] || {});
+      out.push(`• ${scale.short}: ${sc.headline}`);
+      const b = BRIEF[sid] && BRIEF[sid](sc);
+      if (b) out.push(`   ${b}`);
+      sc.alerts.forEach((t) => out.push(`   ⚠ ${shortAlert(t)}`));
+    });
+    return out.join('\n');
+  }
+
+  function itemCode(item, k, sec) {
+    const lbl = String(item.label || k);
+    const m = sec.title && /^(\d+)\./.exec(sec.title);
+    return m && /^[a-z]$/.test(lbl) ? m[1] + lbl : lbl;
+  }
+  const isYesNo = (scale, item) => {
+    const o = optionsFor(scale, item);
+    return o.length === 2 && o.some((x) => x.label === 'Sim') && o.some((x) => x.label === 'Não');
+  };
+  const PSQI_NAMES = { q1: 'Deita', q2: 'Latência', q3: 'Levanta', q4: 'Sono', q10: 'Parceiro' };
+
+  function itemLines(scale, ans) {
+    const sid = scale.id;
+    const secs = [];
+    forEachItem(scale, (item, k, sec) => {
+      if (!secs.length || secs[secs.length - 1].sec !== sec) secs.push({ sec, entries: [] });
+      secs[secs.length - 1].entries.push({ item, k, code: itemCode(item, k, sec), v: ans[k], lbl: answerLabel(scale, item, ans[k]), shown: isVisible(item, ans) });
+    });
+
+    if (sid === 'assist') {
+      const used = secs[0].entries.filter((e) => e.v === 1);
+      if (!used.length) return ['Nenhuma substância usada na vida'];
+      const out = [];
+      used.forEach((u) => {
+        const l = String(u.k).slice(2);
+        const nome = l === 'j' ? `Outras${ans.q1jt ? ' (' + ans.q1jt + ')' : ''}` : u.item.text.split(' (')[0];
+        const parts = [2, 3, 4, 5, 6, 7].filter((q) => !(q === 5 && l === 'a'))
+          .map((q) => `Q${q} ${ans['q' + q + l] === undefined ? '–' : ans['q' + q + l]}`);
+        out.push(`${nome[0].toUpperCase() + nome.slice(1)}: ${parts.join(' · ')}`);
+      });
+      const inj = secs[secs.length - 1].entries[0];
+      if (inj.lbl) out.push(`Injetável: ${inj.lbl.toLowerCase()}`);
+      return out;
+    }
+
+    if (sid === 'toclista') {
+      const marked = [];
+      secs.forEach(({ entries }) => entries.forEach((e) => {
+        if (typeof e.v === 'number' && e.v > 0) marked.push(`${e.code} (${e.v}${e.item.other && ans[e.k + 't'] ? ' – ' + cut(ans[e.k + 't'], 40) : ''})`);
+      }));
+      return [marked.length ? `Itens assinalados (grau): ${marked.join(' · ')}` : 'Nenhum item assinalado'];
+    }
+
     const out = [];
-    out.push(`Escalas autoaplicadas${a.label ? ' — ' + a.label : ''} — respondidas em ${new Date(r.submittedAt).toLocaleString('pt-BR')}`);
-    r.scales.filter((s) => SCALES[s]).forEach((sid) => {
+    secs.forEach(({ sec, entries }) => {
+      const scored = entries.filter((e) => !e.item.type && e.item.scored !== false);
+      const other = entries.filter((e) => (e.item.type || e.item.scored === false) && e.shown && e.lbl !== undefined);
+      const extras = entries.filter((e) => e.item.other && ans[e.k + 't']).map((e) => `${e.code}: ${cut(ans[e.k + 't'], 40)}`);
+      if (scored.length) {
+        const first = scored[0].code, last = scored[scored.length - 1].code;
+        const name = (sec.title && sec.title.length <= 25 && !/^\d/.test(sec.title)) ? sec.title
+          : scored.length === 1 ? `Item ${first}` : `Itens ${first}–${last}`;
+        if (scored.length > 3 && scored.every((e) => isYesNo(scale, e.item))) {
+          const yes = scored.filter((e) => e.v === 1).map((e) => e.code);
+          const no = scored.filter((e) => e.v !== 1).map((e) => e.code);
+          const which = !yes.length ? '' : !no.length ? ' (todos)' : yes.length <= no.length ? ` (${yes.join(', ')})` : ` (todos exceto ${no.join(', ')})`;
+          out.push(`${name}: ${yes.length}/${scored.length} sim${which}`);
+        } else if (scored.length === 1) {
+          out.push(`${name}: ${scored[0].lbl === undefined ? '–' : scored[0].lbl}`);
+        } else {
+          out.push(`${name}: ${scored.map((e) => (e.shown && e.lbl !== undefined ? e.v : '–')).join(' · ')}`);
+        }
+      }
+      if (other.length) {
+        out.push(other.map((e) => {
+          const name = e.item.key === 'dif' ? 'Dificuldade' : sid === 'psqi' && PSQI_NAMES[e.k] ? PSQI_NAMES[e.k] : `${e.code}`;
+          return `${name}: ${cut(e.lbl, 45)}`;
+        }).join(' · '));
+      }
+      if (extras.length) out.push(`(${extras.join('; ')})`);
+    });
+    return out;
+  }
+
+  /** Item a item, enxuto, para acompanhamento: valores na ordem dos itens; "–" = item pulado pela própria escala. */
+  function itemsCompactText(a) {
+    const r = a.result;
+    const out = headerLines(a, 'ESCALAS · ITEM A ITEM');
+    scaleIds(r).forEach((sid, idx) => {
       const scale = SCALES[sid];
       const ans = r.answers[sid] || {};
-      const sc = scale.score(ans);
-      out.push('', `${scale.short}: ${sc.headline}`);
-      sc.alerts.forEach((t) => out.push('  ⚠ ' + t));
-      sc.lines.forEach((l) => out.push('  ' + l));
-      if (!scale.compact) {
-        out.push('  Respostas:');
-        forEachItem(scale, (item, k) => {
-          const lbl = answerLabel(scale, item, ans[k]);
-          if (lbl === undefined) return;
-          const txt = item.title || item.text;
-          const num = item.label || (typeof k === 'number' ? k : '');
-          out.push(`   ${num ? num + '. ' : ''}${txt.length > 90 ? txt.slice(0, 87) + '…' : txt} → ${scale.id === 'ybocs' ? ans[k] : lbl}`);
-        });
-      }
+      if (idx) out.push('');
+      out.push(`${scale.short}: ${scale.score(ans).headline}`);
+      itemLines(scale, ans).forEach((l) => out.push(`   ${l}`));
     });
     return out.join('\n');
   }
@@ -349,6 +448,7 @@
   (async function init() {
     try {
       const me = await api('/api/me');
+      openAccess = !!me.open;
       me.authed ? showMain() : showLogin();
     } catch {
       showLogin();

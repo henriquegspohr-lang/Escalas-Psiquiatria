@@ -14,7 +14,7 @@ já pontuados, sem que nada fique salvo.
 4. O paciente responde no celular ou no computador. No fim, ele vê apenas "Respostas enviadas",
    sem escores.
 5. O resultado aparece sozinho no painel, já pontuado e interpretado, com alertas (por exemplo,
-   o item 9 do PHQ-9). Há botões para **Copiar resumo** para o prontuário e para **Imprimir / PDF**.
+   o item 9 do PHQ-9). Há botões para **Copiar resultado** (pontuação e classificação de cada escala), **Copiar item a item** (resumo compacto `1=2 2=0 …` para acompanhamento) e **Imprimir / PDF**.
 
 ## Privacidade (nada é salvo)
 
@@ -88,7 +88,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 
 | Variável          | Padrão | Descrição                                                      |
 |-------------------|--------|----------------------------------------------------------------|
-| `DOCTOR_PASSWORD` | —      | Senha do painel. Sem ela, uma senha temporária aparece no log.  |
+| `DOCTOR_PASSWORD` | —      | Senha do painel. Sem ela, o painel do médico abre direto, sem senha. |
 | `PORT`            | 3000   | Porta HTTP.                                                    |
 | `LINK_TTL_HOURS`  | 48     | Validade dos links não respondidos.                            |
 

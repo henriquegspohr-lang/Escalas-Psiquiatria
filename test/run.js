@@ -102,7 +102,7 @@ console.log('✓ pontuação');
   const browser = await chromium.launch();
   try {
     const errors = [];
-    const doc = await (await browser.newContext()).newPage();
+    const doc = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
     doc.on('pageerror', (e) => errors.push('médico: ' + e.message));
     doc.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push('médico console: ' + m.text()));
     await doc.goto(base + '/');
@@ -198,6 +198,18 @@ console.log('✓ pontuação');
     assert.match(res, /32\/32 — rastreio POSITIVO para hipomania/);
     assert.match(res, /Álcool 26 — intervenção breve/);         // ASSIST v3.1: 2+3+4+5+6+6
     assert.match(res, /7 — Dependência de grau elevado/);            // Fagerström
+    // botões de cópia
+    await doc.click('button:has-text("Copiar resultado")');
+    const resTxt = await doc.evaluate(() => navigator.clipboard.readText());
+    assert.match(resTxt, /^RESULTADO DAS ESCALAS · \d\d\/\d\d\/\d{4}/);
+    assert.match(resTxt, /\n• PHQ-9: 17 — Sintomas moderadamente graves/);
+    assert.ok(!/Pontuação total/.test(resTxt));
+    await doc.click('button:has-text("Copiar item a item")');
+    const itTxt = await doc.evaluate(() => navigator.clipboard.readText());
+    require('fs').writeFileSync(path.join(shots, 'copia-itens.txt'), itTxt + '\n\n-----\n\n' + resTxt);
+    assert.match(itTxt, /PHQ-9: 17 — Sintomas moderadamente graves\n   Itens 1–9: 2 · 2 · 2 · 2 · 2 · 2 · 2 · 2 · 1\n   Dificuldade: Muita dificuldade/);
+    assert.match(itTxt, /Bebidas alcoólicas: Q2 2 · Q3 3 · Q4 4 · Q5 5 · Q6 6 · Q7 6/);
+    assert.ok(!/tabaco/i.test(itTxt));   // tabaco não usado: fora
     await doc.evaluate(() => { document.querySelectorAll('details.items')[0].open = true; });
     await (await doc.$('#resultView')).screenshot({ path: path.join(shots, 'medico-resultados.png') });
 
@@ -215,6 +227,30 @@ console.log('✓ pontuação');
   } finally {
     await browser.close();
     server.close();
+  }
+
+  // modo sem senha: DOCTOR_PASSWORD ausente → painel abre direto
+  const { spawn } = require('child_process');
+  const env = { ...process.env, PORT: '0' }; delete env.DOCTOR_PASSWORD;
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  env.PORT = String(port);
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: 'ignore' });
+  try {
+    const b2 = `http://localhost:${port}`;
+    let me;
+    for (let i = 0; i < 50 && !me; i++) { try { me = await (await fetch(b2 + '/api/me')).json(); } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    assert.strictEqual(me.authed, true); assert.strictEqual(me.open, true);
+    const r3 = await fetch(b2 + '/api/doctor/links', { method: 'POST', body: '{"scales":["phq9"]}', headers: { 'X-Requested-With': 'escalas', 'Content-Type': 'application/json' } });
+    assert.strictEqual(r3.status, 200, 'sem senha, deve criar link');
+    const br = await chromium.launch();
+    const pg = await br.newPage();
+    await pg.goto(b2 + '/');
+    await pg.waitForSelector('#mainView:not([hidden])');
+    assert.ok(!(await pg.isVisible('#loginView')) && !(await pg.isVisible('#logoutBtn')));
+    await br.close();
+    console.log('✓ modo sem senha');
+  } finally {
+    child.kill();
   }
 })().catch((e) => {
   console.error(e);

@@ -800,12 +800,12 @@
       {
         items: [
           {
-            key: 'q2', label: '2', options: SIM_NAO,
+            key: 'q2', label: '2', scored: false, options: SIM_NAO,
             text: 'Se você marcou SIM em mais de uma das perguntas acima: várias delas ocorreram durante o mesmo período de tempo?',
             showIf: (a) => mdqYes(a) > 1,
           },
           {
-            key: 'q3', label: '3',
+            key: 'q3', label: '3', scored: false,
             text: 'Até que ponto o problema o afetou — como sentir-se incapaz de trabalhar, ter dificuldades com a família, com dinheiro ou problemas com a justiça, envolver-se em discussões ou brigas?',
             options: [
               { v: 0, label: 'Nenhum problema' },
@@ -863,14 +863,14 @@
       {
         items: [
           {
-            key: 'h1', label: '1', text: 'Antes de tudo, como você está se sentindo hoje comparado ao seu estado habitual?',
+            key: 'h1', label: '1', scored: false, text: 'Antes de tudo, como você está se sentindo hoje comparado ao seu estado habitual?',
             options: [
               'Muito pior do que o habitual', 'Pior do que o habitual', 'Um pouco pior do que o habitual',
               'Nem melhor nem pior do que o habitual', 'Um pouco melhor do que o habitual', 'Melhor do que o habitual', 'Muito melhor do que o habitual',
             ].map((label, v) => ({ v, label })),
           },
           {
-            key: 'h2', label: '2',
+            key: 'h2', label: '2', scored: false,
             text: 'Como você é normalmente, comparado com outras pessoas? Independente de como você se sente hoje, comparando com outras pessoas, meu nível de atividade, energia e humor…',
             options: ['…sempre são mais para estáveis e equilibrados.', '…geralmente são maiores.', '…geralmente são menores.', '…repetidamente exibem períodos de altos e baixos.']
               .map((label, v) => ({ v, label })),

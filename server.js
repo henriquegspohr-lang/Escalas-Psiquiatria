@@ -22,12 +22,11 @@ const MAX_LINKS = 2000;
 const MAX_BODY = 512 * 1024;
 const VALID_SCALES = new Set(['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs']);
 
-let PASSWORD = process.env.DOCTOR_PASSWORD;
-if (!PASSWORD) {
-  PASSWORD = crypto.randomBytes(9).toString('base64url');
-  console.warn('\n[AVISO] A variável DOCTOR_PASSWORD não foi definida.');
-  console.warn(`[AVISO] Senha temporária do painel do médico: ${PASSWORD}\n`);
-}
+// Sem DOCTOR_PASSWORD definida, o painel do médico fica aberto (sem tela de senha).
+// Os resultados continuam visíveis só na aba que gerou o link (criptografia ponta a ponta).
+const PASSWORD = process.env.DOCTOR_PASSWORD || '';
+const OPEN_ACCESS = !PASSWORD;
+if (OPEN_ACCESS) console.warn('[AVISO] DOCTOR_PASSWORD não definida: painel do médico aberto, sem senha.');
 
 /** id -> { scales, createdAt, expiresAt, payload: {iv, ct} | null, submittedAt } */
 const links = new Map();
@@ -108,6 +107,7 @@ function isHttps(req) {
 }
 
 function isAuthed(req) {
+  if (OPEN_ACCESS) return true;
   const t = parseCookies(req).sid;
   if (!t) return false;
   const exp = logins.get(t);
@@ -163,6 +163,7 @@ async function handleApi(req, res, pathname) {
     if (f && f.until > Date.now()) {
       return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
     }
+    if (OPEN_ACCESS) return sendJson(res, 200, { ok: true });
     const body = await readBody(req);
     if (!safeEqual(body.password || '', PASSWORD)) {
       const count = (f ? f.count : 0) + 1;
@@ -185,7 +186,7 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/me' && method === 'GET') {
-    return sendJson(res, 200, { authed: isAuthed(req), linkTtlHours: LINK_TTL_HOURS });
+    return sendJson(res, 200, { authed: isAuthed(req), open: OPEN_ACCESS, linkTtlHours: LINK_TTL_HOURS });
   }
 
   // ---------- Rotas do paciente (públicas, mas exigem o id secreto do link) ----------
