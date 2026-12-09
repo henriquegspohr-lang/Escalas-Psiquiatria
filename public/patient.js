@@ -5,9 +5,10 @@
   const app = document.getElementById('app');
   const stepLabel = document.getElementById('stepLabel');
 
-  // Link: /responder#<id>.<chave>
-  const [id, key] = (location.hash.slice(1) || '').split('.');
-  const storeKey = 'respostas_' + id;
+  // Link: /r#<chave> (o id é derivado da chave) ou, nos links antigos, /responder#<id>.<chave>
+  const hash = location.hash.slice(1) || '';
+  let [id, key] = hash.includes('.') ? hash.split('.') : [null, hash];
+  let storeKey = '';
 
   let scales = [];
   let answers = {};
@@ -23,10 +24,12 @@
   }
 
   async function init() {
-    if (!id || !key) return showError('Link incompleto', 'Confira se você copiou o link inteiro enviado pelo seu médico.');
+    if (!key || !/^[A-Za-z0-9_-]{20,}$/.test(key)) return showError('Link incompleto', 'Confira se você copiou o link inteiro enviado pelo seu médico.');
     if (!window.E2E.available()) {
       return showError('Navegador não compatível', 'Abra este link em um navegador atualizado (Chrome, Safari, Firefox ou Edge).');
     }
+    if (!id) id = await window.E2E.deriveId(key);
+    storeKey = 'respostas_' + id;
     let data;
     try {
       const r = await fetch('/api/p/' + encodeURIComponent(id), { cache: 'no-store' });

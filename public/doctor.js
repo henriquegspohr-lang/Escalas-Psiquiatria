@@ -49,7 +49,7 @@
   }
 
   const fmtTime = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const linkFor = (a) => `${location.origin}/responder#${a.id}.${a.key}`;
+  const linkFor = (a) => (a.short ? `${location.origin}/r#${a.key}` : `${location.origin}/responder#${a.id}.${a.key}`);
 
   // ------------------------------------------------------------ login
   function showLogin() {
@@ -112,9 +112,9 @@
     }
     $('createBtn').disabled = true;
     try {
-      const { id, expiresAt } = await api('/api/doctor/links', { method: 'POST', body: { scales } });
       const key = await window.E2E.newKey();
-      const a = { id, key, scales, label: $('label').value.trim(), createdAt: Date.now(), expiresAt, status: 'pending', result: null };
+      const { id, expiresAt } = await api('/api/doctor/links', { method: 'POST', body: { scales, id: await window.E2E.deriveId(key) } });
+      const a = { id, key, short: true, scales, label: $('label').value.trim(), createdAt: Date.now(), expiresAt, status: 'pending', result: null };
       apps.unshift(a);
       persist();
       $('label').value = '';

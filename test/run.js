@@ -116,7 +116,7 @@ console.log('✓ pontuação');
     for (const id of E.ORDER) await doc.check(`#picker input[value="${id}"]`);
     await doc.click('#createBtn');
     const link = await doc.textContent('.linkbox code');
-    assert.ok(link.startsWith(base + '/responder#'), link);
+    assert.match(link, new RegExp('^' + base + '/r#[A-Za-z0-9_-]{22}$'), link); // link curto: /r#<chave de 22 caracteres>
     await doc.setViewportSize({ width: 1100, height: 900 });
     await doc.screenshot({ path: path.join(shots, 'medico-painel.png') });
 
@@ -215,7 +215,7 @@ console.log('✓ pontuação');
 
     // servidor não guarda mais nada após a leitura
     await doc.waitForTimeout(500);
-    const id = link.split('#')[1].split('.')[0];
+    const id = require('crypto').createHash('sha256').update('escalas-id:' + link.split('#')[1]).digest('base64url').slice(0, 16);
     const r = await fetch(base + '/api/p/' + id);
     assert.strictEqual(r.status, 404, 'servidor deveria ter apagado o link após o médico ler');
     // rotas do médico exigem login

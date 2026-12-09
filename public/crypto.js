@@ -24,9 +24,16 @@
     return !!(root.crypto && root.crypto.subtle);
   }
 
+  // Chave AES-GCM de 128 bits (22 caracteres no link). Links antigos com chave de 256 bits continuam válidos.
   async function newKey() {
-    const raw = root.crypto.getRandomValues(new Uint8Array(32));
+    const raw = root.crypto.getRandomValues(new Uint8Array(16));
     return toB64url(raw);
+  }
+  // O id do link no servidor é derivado da chave (SHA-256), então o link leva um único código: /r#<chave>.
+  // O servidor só conhece o id e não consegue obter a chave a partir dele.
+  async function deriveId(keyB64) {
+    const h = await root.crypto.subtle.digest('SHA-256', enc.encode('escalas-id:' + keyB64));
+    return toB64url(h).slice(0, 16);
   }
   function importKey(b64) {
     return root.crypto.subtle.importKey('raw', fromB64url(b64), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -43,5 +50,5 @@
     return JSON.parse(dec.decode(pt));
   }
 
-  root.E2E = { available, newKey, encrypt, decrypt };
+  root.E2E = { available, newKey, deriveId, encrypt, decrypt };
 })(window);

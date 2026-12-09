@@ -43,7 +43,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
-const ROUTES = { '/': 'index.html', '/responder': 'responder.html' };
+const ROUTES = { '/': 'index.html', '/r': 'responder.html', '/responder': 'responder.html' };
 
 function newId(bytes = 16) {
   return crypto.randomBytes(bytes).toString('base64url');
@@ -223,7 +223,13 @@ async function handleApi(req, res, pathname) {
     const scales = Array.isArray(body.scales) ? [...new Set(body.scales)].filter((s) => VALID_SCALES.has(s)) : [];
     if (!scales.length) return sendJson(res, 400, { error: 'Selecione ao menos uma escala.' });
     if (links.size >= MAX_LINKS) return sendJson(res, 503, { error: 'Limite de links ativos atingido.' });
-    const id = newId(16);
+    // O navegador do médico envia o id derivado da chave (links curtos /r#<chave>); sem ele, o servidor sorteia um.
+    let id = newId(16);
+    if (body.id !== undefined) {
+      if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(body.id)) return sendJson(res, 400, { error: 'id inválido' });
+      if (links.has(body.id)) return sendJson(res, 409, { error: 'Tente novamente.' });
+      id = body.id;
+    }
     const now = Date.now();
     links.set(id, { scales, createdAt: now, expiresAt: now + LINK_TTL_HOURS * 3600e3, payload: null, submittedAt: null });
     return sendJson(res, 200, { id, expiresAt: now + LINK_TTL_HOURS * 3600e3 });
