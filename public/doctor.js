@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const { el } = window.UI;
-  const { SCALES, ORDER, forEachItem, itemsText, answerLabel, isVisible, optionsFor } = window.Escalas;
+  const { SCALES, ORDER, CLIN_ORDER, forEachItem, itemsText, answerLabel, isVisible, optionsFor, sanitize } = window.Escalas;
   const $ = (id) => document.getElementById(id);
 
   const STORE = 'aplicacoes';
@@ -64,6 +64,8 @@
     $('mainView').hidden = false;
     $('logoutBtn').classList.toggle('hidden', openAccess);
     renderPicker();
+    renderClinPicker();
+    showMode('home');
     renderList();
     startPolling();
   }
@@ -88,6 +90,99 @@
   });
 
   // ------------------------------------------------------------ nova aplicação
+  // ------------------------------------------------------------ tela inicial (autorrelato × médico)
+  function showMode(mode) {
+    $('homeView').classList.toggle('hidden', mode !== 'home');
+    $('backBar').classList.toggle('hidden', mode === 'home');
+    $('newCard').classList.toggle('hidden', mode !== 'self');
+    $('clinCard').classList.toggle('hidden', mode !== 'clin');
+    if (mode !== 'clin') $('clinForm').replaceChildren();
+    window.scrollTo(0, 0);
+  }
+  $('goSelf').addEventListener('click', () => showMode('self'));
+  $('goClin').addEventListener('click', () => showMode('clin'));
+  $('backHome').addEventListener('click', () => {
+    if (clinDraft && !confirm('Descartar o preenchimento em andamento?')) return;
+    clinDraft = null;
+    showMode('home');
+  });
+
+  // ------------------------------------------------------------ escalas preenchidas pelo médico
+  let clinDraft = null; // { label, scales, answers, forms }
+
+  function renderClinPicker() {
+    const picker = $('clinPicker');
+    if (picker.childElementCount) return;
+    CLIN_ORDER.forEach((id) => {
+      const s = SCALES[id];
+      picker.append(el('label', { class: 'pick' },
+        el('input', { type: 'checkbox', value: id }),
+        el('strong', { text: s.short }),
+        el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` })
+      ));
+    });
+  }
+
+  $('clinStartBtn').addEventListener('click', () => {
+    const scales = CLIN_ORDER.filter((id) => document.querySelector(`#clinPicker input[value="${id}"]`).checked);
+    $('clinMsg').textContent = '';
+    if (!scales.length) { $('clinMsg').textContent = 'Selecione ao menos uma escala.'; return; }
+    // fecha o resultado aberto para não confundir com o preenchimento atual
+    if (openId) { openId = null; $('resultView').replaceChildren(); renderList(); }
+    clinDraft = { label: $('clinLabel').value.trim(), scales, answers: {}, forms: [] };
+    const nodes = scales.map((sid) => {
+      const scale = SCALES[sid];
+      const a = (clinDraft.answers[sid] = {});
+      const form = window.ScaleForm.create(scale, a);
+      clinDraft.forms.push(form);
+      return el('div', { class: 'card clin-scale' },
+        el('h2', { text: scale.name }),
+        scale.instructions ? el('div', { class: 'notice', text: scale.instructions }) : null,
+        scale.scaleHint ? el('div', { class: 'scale-hint', text: 'Escala: ' + scale.scaleHint }) : null,
+        form.nodes);
+    });
+    $('clinForm').replaceChildren(
+      el('div', { class: 'btn-row list-head' },
+        el('h2', { class: 'm0', text: 'Preenchimento' + (clinDraft.label ? ' — ' + clinDraft.label : '') })),
+      ...nodes,
+      el('div', { class: 'btn-row' },
+        el('button', { class: 'btn primary', type: 'button', id: 'clinDoneBtn', onclick: finishClin }, 'Calcular resultado'),
+        el('button', { class: 'btn ghost', type: 'button', onclick: () => { clinDraft = null; $('clinForm').replaceChildren(); } }, 'Cancelar'),
+        el('span', { class: 'small', id: 'clinFormMsg', role: 'alert' }))
+    );
+    clinDraft.forms.forEach((f) => f.refresh());
+    $('clinCard').classList.add('hidden');
+    $('clinForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  function finishClin() {
+    const d = clinDraft;
+    if (!d) return;
+    // verifica de baixo para cima para rolar até a primeira pendência
+    let total = 0;
+    for (let i = d.forms.length - 1; i >= 0; i--) total += d.forms[i].check().length;
+    if (total) {
+      $('clinFormMsg').textContent = total === 1 ? 'Falta 1 item (destacado em vermelho).' : `Faltam ${total} itens (destacados em vermelho).`;
+      return;
+    }
+    const answers = {};
+    d.scales.forEach((sid) => (answers[sid] = sanitize(SCALES[sid], d.answers[sid])));
+    const now = Date.now();
+    const a = {
+      id: 'm_' + now.toString(36) + Math.random().toString(36).slice(2, 8), kind: 'clin', key: null, scales: d.scales, label: d.label,
+      createdAt: now, expiresAt: null, status: 'received', result: { v: 1, scales: d.scales, answers, submittedAt: new Date(now).toISOString() },
+    };
+    apps.unshift(a);
+    persist();
+    clinDraft = null;
+    $('clinLabel').value = '';
+    document.querySelectorAll('#clinPicker input:checked').forEach((i) => (i.checked = false));
+    $('clinForm').replaceChildren();
+    $('clinCard').classList.remove('hidden');
+    openResult(a.id);
+  }
+
+  // ------------------------------------------------------------ autorrelato
   function renderPicker() {
     const picker = $('picker');
     if (picker.childElementCount) return;
@@ -147,6 +242,7 @@
 
   // ------------------------------------------------------------ lista
   function statusBadge(a) {
+    if (a.kind === 'clin') return el('span', { class: 'badge clin', text: 'Preenchida pelo médico' });
     if (a.result) return el('span', { class: 'badge received', text: 'Respondido' });
     if (a.status === 'missing') return el('span', { class: 'badge missing', text: 'Expirado / indisponível' });
     if (a.status === 'error') return el('span', { class: 'badge missing', text: 'Erro ao abrir' });
@@ -157,13 +253,13 @@
     const list = $('list');
     $('clearAllBtn').classList.toggle('hidden', !apps.length);
     if (!apps.length) {
-      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda. Gere um link acima.' }));
+      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda.' }));
       return;
     }
     list.replaceChildren(...apps.map((a) => el('div', { class: 'card app-item' },
       el('div', null,
         el('div', { class: 'title' }, a.label || 'Paciente sem identificação', ' ', statusBadge(a)),
-        el('div', { class: 'scales', text: `${a.scales.map((s) => SCALES[s].short).join(' · ')} — criado em ${fmtTime(a.createdAt)}${a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` })
+        el('div', { class: 'scales', text: `${a.scales.map((s) => SCALES[s].short).join(' · ')} — ${a.kind === 'clin' ? 'preenchida' : 'criado'} em ${fmtTime(a.createdAt)}${a.kind === 'clin' ? '' : a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` })
       ),
       el('div', { class: 'btn-row' },
         a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
@@ -176,7 +272,7 @@
   async function remove(id) {
     const a = apps.find((x) => x.id === id);
     if (a && a.result && !confirm('Apagar estes resultados? Esta ação não pode ser desfeita.')) return;
-    try { await api('/api/doctor/links/' + id, { method: 'DELETE' }); } catch {}
+    if (!a || a.kind !== 'clin') { try { await api('/api/doctor/links/' + id, { method: 'DELETE' }); } catch {} }
     apps = apps.filter((x) => x.id !== id);
     if (openId === id) { openId = null; $('resultView').replaceChildren(); }
     persist();
@@ -185,7 +281,7 @@
 
   async function clearAll(silent) {
     if (!silent && !confirm('Apagar todas as aplicações e resultados desta sessão?')) return;
-    await Promise.all(apps.map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
+    await Promise.all(apps.filter((a) => a.kind !== 'clin').map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
     apps = [];
     openId = null;
     $('resultView').replaceChildren();
@@ -312,7 +408,7 @@
           el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openId = null; view.replaceChildren(); renderList(); } }, 'Fechar')
         )
       ),
-      el('div', { class: 'result-meta', text: `Respondido em ${new Date(r.submittedAt).toLocaleString('pt-BR')}` }),
+      el('div', { class: 'result-meta', text: `${a.kind === 'clin' ? 'Preenchido pelo médico em' : 'Respondido em'} ${new Date(r.submittedAt).toLocaleString('pt-BR')}` }),
       scaleNodes
     ));
     view.scrollIntoView({ behavior: 'smooth', block: 'start' });

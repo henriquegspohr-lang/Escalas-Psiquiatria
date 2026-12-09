@@ -1175,6 +1175,557 @@
     },
   };
 
+  // ================================================================ ESCALAS PREENCHIDAS PELO MÉDICO
+  // `rater: 'clinician'`: aparecem só no modo "Escalas preenchidas pelo médico" e nunca vão para o link do paciente.
+
+  // ---------------------------------------------------------------- CGI (Guy, 1976)
+  const CGI_S = ['Normal, não doente', 'No limite da doença mental', 'Levemente doente', 'Moderadamente doente',
+    'Marcadamente doente', 'Gravemente doente', 'Entre os pacientes mais extremamente doentes'];
+  const CGI_I = ['Muitíssimo melhor', 'Muito melhor', 'Levemente melhor', 'Sem alteração', 'Levemente pior', 'Muito pior', 'Muitíssimo pior'];
+  const cgi = {
+    id: 'cgi',
+    rater: 'clinician',
+    name: 'CGI — Impressão Clínica Global',
+    short: 'CGI',
+    topic: 'Gravidade e melhora global',
+    minutes: 1,
+    itemsText: 'CGI-S + CGI-I',
+    instructions: 'Avaliação do médico com base em toda a sua experiência clínica com esta população de pacientes.',
+    sections: [
+      {
+        items: [
+          {
+            label: 'CGI-S', text: 'Gravidade da doença: considerando sua experiência clínica total com esta população, quão doente mentalmente está o paciente neste momento?',
+            options: CGI_S.map((t, i) => ({ v: i + 1, label: `${i + 1} — ${t}` })),
+          },
+          {
+            label: 'CGI-I', scored: false, text: 'Melhora global: comparado à condição do paciente no início do tratamento, quanto ele mudou?',
+            options: [{ v: 0, label: 'Não avaliado (primeira avaliação)' }, ...CGI_I.map((t, i) => ({ v: i + 1, label: `${i + 1} — ${t}` }))],
+          },
+        ],
+      },
+    ],
+    isHighlighted: (k, v) => v >= 5,
+    score(a) {
+      const s = a[1], i = a[2];
+      const lines = [];
+      if (s) lines.push(`CGI-S (gravidade): ${s} — ${CGI_S[s - 1]}`);
+      if (i) lines.push(`CGI-I (melhora): ${i} — ${CGI_I[i - 1]}`);
+      return {
+        headline: [s ? `CGI-S ${s} — ${CGI_S[s - 1]}` : null, i ? `CGI-I ${i} — ${CGI_I[i - 1]}` : null].filter(Boolean).join(' · ') || '—',
+        level: !s ? 0 : s >= 6 ? 4 : s >= 5 ? 3 : s >= 3 ? 2 : 0,
+        lines,
+        alerts: [],
+        legend: 'CGI-S: 1 normal … 7 extremamente doente. CGI-I: 1 muitíssimo melhor · 4 sem alteração · 7 muitíssimo pior.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- utilitários das escalas do médico
+  // opções numeradas: ['Ausente', 'Leve', …] → 0 — Ausente, 1 — Leve …
+  const numOpts = (labels, start = 0) => labels.map((l, i) => ({ v: i + start, label: `${i + start} — ${l}` }));
+  // âncoras em valores pares (0, 2, 4…); os ímpares ficam como intermediários
+  const anchorOpts = (pairs, step = 1) => {
+    const max = pairs[pairs.length - 1][0];
+    const map = new Map(pairs);
+    const out = [];
+    for (let v = 0; v <= max; v += step) {
+      if (map.has(v)) out.push({ v, label: `${v} — ${map.get(v)}` });
+      else out.push({ v, label: `${v} — intermediário` });
+    }
+    return out;
+  };
+  const clinItem = (title, text, options) => ({ title, text, options });
+
+  // ---------------------------------------------------------------- HAM-D 17 (Hamilton, 1960)
+  const hamd = {
+    id: 'hamd',
+    rater: 'clinician',
+    name: 'HAM-D — Escala de Avaliação de Depressão de Hamilton (17 itens)',
+    short: 'HAM-D 17',
+    topic: 'Depressão',
+    minutes: 15,
+    instructions: 'Avaliar com base na entrevista clínica, considerando a última semana.',
+    sections: [{
+      items: [
+        clinItem('Humor deprimido', 'Tristeza, desesperança, desamparo, inutilidade.', numOpts([
+          'Ausente',
+          'Sentimentos relatados apenas ao ser inquirido',
+          'Sentimentos relatados espontaneamente com palavras',
+          'Comunica os sentimentos não com palavras, isto é, com a expressão facial, a postura, a voz e a tendência ao choro',
+          'O paciente comunica quase exclusivamente esses sentimentos, tanto no relato verbal como na comunicação não verbal',
+        ])),
+        clinItem('Sentimentos de culpa', '', numOpts([
+          'Ausente',
+          'Autorrecriminação; sente que decepcionou os outros',
+          'Ideias de culpa ou ruminação sobre erros passados ou más ações',
+          'A doença atual é um castigo. Delírio de culpa',
+          'Ouve vozes de acusação ou denúncia e/ou tem alucinações visuais ameaçadoras',
+        ])),
+        clinItem('Suicídio', '', numOpts([
+          'Ausente',
+          'Sente que a vida não vale a pena',
+          'Desejaria estar morto ou pensa na possibilidade de sua própria morte',
+          'Ideias ou gestos suicidas',
+          'Tentativa de suicídio (qualquer tentativa séria)',
+        ])),
+        clinItem('Insônia inicial', '', numOpts([
+          'Sem dificuldade para conciliar o sono',
+          'Queixa-se de dificuldade ocasional para conciliar o sono (mais de meia hora)',
+          'Queixa-se de dificuldade para conciliar o sono todas as noites',
+        ])),
+        clinItem('Insônia intermediária', '', numOpts([
+          'Sem dificuldade',
+          'Queixa-se de inquietude e perturbação durante a noite',
+          'Acorda à noite — qualquer saída da cama (exceto para urinar)',
+        ])),
+        clinItem('Insônia tardia', '', numOpts([
+          'Sem dificuldade',
+          'Acorda de madrugada, mas volta a dormir',
+          'Incapaz de voltar a dormir se levantar-se da cama',
+        ])),
+        clinItem('Trabalho e atividades', '', numOpts([
+          'Sem dificuldade',
+          'Pensamentos e sentimentos de incapacidade, fadiga ou fraqueza relacionados a atividades, trabalho ou passatempos',
+          'Perda de interesse por atividades, passatempos ou trabalho — relatada diretamente ou percebida indiretamente (desatenção, indecisão, vacilação; sente que precisa se esforçar)',
+          'Diminuição do tempo gasto em atividades ou queda de produtividade',
+          'Parou de trabalhar devido à doença atual',
+        ])),
+        clinItem('Retardo', 'Lentidão de pensamento e fala; dificuldade de concentração; diminuição da atividade motora.', numOpts([
+          'Pensamento e fala normais',
+          'Leve retardo durante a entrevista',
+          'Retardo óbvio durante a entrevista',
+          'Entrevista difícil',
+          'Estupor completo',
+        ])),
+        clinItem('Agitação', '', numOpts([
+          'Nenhuma',
+          'Inquietude',
+          'Brinca com as mãos, com os cabelos etc.',
+          'Mexe-se, não consegue ficar sentado quieto',
+          'Torce as mãos, rói as unhas, puxa os cabelos, morde os lábios',
+        ])),
+        clinItem('Ansiedade psíquica', '', numOpts([
+          'Sem dificuldade',
+          'Tensão e irritabilidade subjetivas',
+          'Preocupação com trivialidades',
+          'Atitude apreensiva aparente no rosto ou na fala',
+          'Medos expressos sem serem inquiridos',
+        ])),
+        clinItem('Ansiedade somática', 'Concomitantes fisiológicos: boca seca, flatulência, indigestão, diarreia, cólicas, eructação; palpitações, cefaleia; hiperventilação, suspiros; frequência urinária; sudorese.', numOpts([
+          'Ausente', 'Leve', 'Moderada', 'Grave', 'Incapacitante',
+        ])),
+        clinItem('Sintomas somáticos gastrintestinais', '', numOpts([
+          'Nenhum',
+          'Perda de apetite, mas alimenta-se voluntariamente; sensação de peso no abdome',
+          'Dificuldade de comer se não insistirem; solicita ou exige laxativos ou medicação para sintomas gastrintestinais',
+        ])),
+        clinItem('Sintomas somáticos gerais', '', numOpts([
+          'Nenhum',
+          'Peso nos membros, nas costas ou na cabeça; dores nas costas, cefaleia, mialgias; perda de energia e cansaço',
+          'Qualquer sintoma bem caracterizado',
+        ])),
+        clinItem('Sintomas genitais', 'Perda da libido, distúrbios menstruais.', numOpts(['Ausentes', 'Leves', 'Intensos'])),
+        clinItem('Hipocondria', '', numOpts([
+          'Ausente',
+          'Auto-observação aumentada (com relação ao corpo)',
+          'Preocupação com a saúde',
+          'Queixas frequentes, pedidos de ajuda etc.',
+          'Ideias delirantes hipocondríacas',
+        ])),
+        clinItem('Perda de peso', 'Avaliar pela história.', numOpts([
+          'Sem perda de peso',
+          'Provável perda de peso associada à doença atual',
+          'Perda de peso definida (de acordo com o paciente)',
+        ])),
+        clinItem('Consciência da doença (insight)', '', numOpts([
+          'Reconhece que está deprimido e doente',
+          'Reconhece a doença, mas atribui a causa à má alimentação, ao clima, ao excesso de trabalho, a vírus, à necessidade de repouso etc.',
+          'Nega estar doente',
+        ])),
+      ],
+    }],
+    isHighlighted: (k, v) => (k === 3 ? v > 0 : v >= 2),
+    score(a) {
+      const total = sum(a, range(1, 17));
+      let sev;
+      if (total <= 7) sev = 'Sem depressão / remissão';
+      else if (total <= 16) sev = 'Depressão leve';
+      else if (total <= 23) sev = 'Depressão moderada';
+      else sev = 'Depressão grave';
+      const alerts = [];
+      if (a[3] > 0) alerts.push(`Item 3 (suicídio) pontuado: ${a[3]}. Avaliar risco de suicídio.`);
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 24 ? 4 : total >= 17 ? 3 : total >= 8 ? 2 : 0,
+        lines: [`Pontuação total: ${total} / 52`],
+        alerts,
+        legend: '0–7 sem depressão/remissão · 8–16 leve · 17–23 moderada · ≥ 24 grave (os pontos de corte variam entre autores).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- MADRS (Montgomery & Åsberg, 1979)
+  const madrsItem = (title, text, a0, a2, a4, a6) => clinItem(title, text, anchorOpts([[0, a0], [2, a2], [4, a4], [6, a6]]));
+  const madrs = {
+    id: 'madrs',
+    rater: 'clinician',
+    name: 'MADRS — Escala de Avaliação de Depressão de Montgomery-Åsberg',
+    short: 'MADRS',
+    topic: 'Depressão',
+    minutes: 15,
+    instructions: 'Avaliar com base na entrevista clínica. Os valores ímpares (1, 3, 5) são intermediários entre as descrições.',
+    sections: [{
+      items: [
+        madrsItem('Tristeza aparente', 'Desânimo, melancolia e desespero (mais que um abatimento passageiro) refletidos na fala, na expressão facial e na postura. Avaliar pela profundidade e pela incapacidade de se animar.',
+          'Sem tristeza', 'Parece desanimado, mas se anima sem dificuldade', 'Parece triste e infeliz a maior parte do tempo', 'Parece extremamente triste o tempo todo; extremamente abatido'),
+        madrsItem('Tristeza relatada', 'Relato de humor deprimido, independentemente de sua expressão exterior: desânimo, abatimento, desamparo e desesperança. Avaliar pela intensidade, duração e influência das circunstâncias sobre o humor.',
+          'Tristeza ocasional, de acordo com as circunstâncias', 'Tristeza ou desânimo, mas se anima sem dificuldade', 'Sentimento difuso de tristeza ou melancolia; o humor ainda é influenciado pelas circunstâncias externas', 'Tristeza, infelicidade ou desânimo contínuo ou invariável'),
+        madrsItem('Tensão interior', 'Desconforto mal definido, irritabilidade, agitação interior, tensão mental chegando ao pânico, pavor ou angústia. Avaliar pela intensidade, frequência, duração e necessidade de ser tranquilizado.',
+          'Calmo; apenas tensão interior passageira', 'Sentimentos ocasionais de irritabilidade e desconforto mal definido', 'Sentimentos contínuos de tensão interior ou pânico intermitente, dominados com alguma dificuldade', 'Pavor ou angústia persistente; pânico avassalador'),
+        madrsItem('Sono reduzido', 'Redução da duração ou da profundidade do sono, comparada ao padrão habitual do paciente quando está bem.',
+          'Dorme como de costume', 'Leve dificuldade para adormecer ou sono ligeiramente reduzido, leve ou agitado', 'Sono reduzido ou interrompido por pelo menos 2 horas', 'Menos de 2 ou 3 horas de sono'),
+        madrsItem('Apetite reduzido', 'Perda de apetite em comparação a quando estava bem. Avaliar pela perda do desejo de comer ou pela necessidade de se forçar a comer.',
+          'Apetite normal ou aumentado', 'Apetite ligeiramente reduzido', 'Sem apetite; a comida não tem sabor', 'Precisa ser persuadido a comer'),
+        madrsItem('Dificuldade de concentração', 'Dificuldade de organizar os pensamentos, até a falta de concentração incapacitante. Avaliar pela intensidade, frequência e grau de incapacidade.',
+          'Sem dificuldade de concentração', 'Dificuldade ocasional de organizar os pensamentos', 'Dificuldade de se concentrar e manter o raciocínio, que reduz a capacidade de ler ou manter uma conversa', 'Incapaz de ler ou conversar sem grande dificuldade'),
+        madrsItem('Lassidão', 'Dificuldade ou lentidão para iniciar e realizar as atividades do dia a dia.',
+          'Quase sem dificuldade para iniciar atividades; sem lentidão', 'Dificuldade para iniciar atividades', 'Dificuldade para iniciar atividades rotineiras simples, realizadas com esforço', 'Lassidão total; incapaz de fazer qualquer coisa sem ajuda'),
+        madrsItem('Incapacidade de sentir', 'Redução subjetiva do interesse pelo ambiente ou por atividades que normalmente dão prazer; capacidade reduzida de reagir com emoção adequada às circunstâncias ou às pessoas.',
+          'Interesse normal pelo ambiente e pelas pessoas', 'Capacidade reduzida de desfrutar dos interesses habituais', 'Perda de interesse pelo ambiente; perda de sentimentos pelos amigos e conhecidos', 'Sente-se emocionalmente paralisado; incapaz de sentir raiva, pesar ou prazer; falta completa, até dolorosa, de sentimentos pelos próximos'),
+        madrsItem('Pensamentos pessimistas', 'Pensamentos de culpa, inferioridade, autorrecriminação, pecado, remorso e ruína.',
+          'Sem pensamentos pessimistas', 'Ideias variáveis de fracasso, autorrecriminação ou autodepreciação', 'Autoacusações persistentes ou ideias definidas, mas ainda racionais, de culpa ou pecado; cada vez mais pessimista em relação ao futuro', 'Delírios de ruína, remorso ou pecado irreparável; autoacusações absurdas e inabaláveis'),
+        madrsItem('Pensamentos suicidas', 'Sentimento de que a vida não vale a pena, de que uma morte natural seria bem-vinda; pensamentos e preparativos suicidas. Tentativas de suicídio, por si só, não devem influenciar a pontuação.',
+          'Aproveita a vida ou a aceita como ela é', 'Cansado de viver; pensamentos suicidas apenas passageiros', 'Provavelmente estaria melhor morto; pensamentos suicidas comuns, suicídio considerado uma possível solução, mas sem planos ou intenção específicos', 'Planos explícitos de suicídio quando houver oportunidade; preparativos ativos para o suicídio'),
+      ],
+    }],
+    isHighlighted: (k, v) => (k === 10 ? v >= 2 : v >= 4),
+    score(a) {
+      const total = sum(a, range(1, 10));
+      let sev;
+      if (total <= 6) sev = 'Sem depressão / remissão';
+      else if (total <= 19) sev = 'Depressão leve';
+      else if (total <= 34) sev = 'Depressão moderada';
+      else sev = 'Depressão grave';
+      const alerts = [];
+      if (a[10] >= 2) alerts.push(`Item 10 (pensamentos suicidas) pontuado: ${a[10]}. Avaliar risco de suicídio.`);
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 35 ? 4 : total >= 20 ? 3 : total >= 7 ? 2 : 0,
+        lines: [`Pontuação total: ${total} / 60`],
+        alerts,
+        legend: '0–6 sem depressão · 7–19 leve · 20–34 moderada · ≥ 35 grave (Snaith et al., 1986). Remissão geralmente ≤ 10.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- HAM-A (Hamilton, 1959)
+  const HAMA_OPTS = numOpts(['Ausente', 'Leve', 'Moderado', 'Grave', 'Muito grave / incapacitante']);
+  const hama = {
+    id: 'hama',
+    rater: 'clinician',
+    name: 'HAM-A — Escala de Avaliação de Ansiedade de Hamilton',
+    short: 'HAM-A',
+    topic: 'Ansiedade',
+    minutes: 15,
+    instructions: 'Avaliar a intensidade de cada grupo de sintomas com base na entrevista clínica.',
+    options: HAMA_OPTS,
+    sections: [{
+      items: [
+        ['Humor ansioso', 'Preocupações, previsão do pior, antecipação temerosa, irritabilidade.'],
+        ['Tensão', 'Sensação de tensão, fadiga, reação de sobressalto, choro fácil, tremores, sensação de inquietude, incapacidade de relaxar.'],
+        ['Medos', 'Do escuro, de estranhos, de ficar sozinho, de animais, do trânsito, de multidões.'],
+        ['Insônia', 'Dificuldade para adormecer, sono interrompido, sono insatisfatório e fadiga ao acordar, sonhos penosos, pesadelos, terrores noturnos.'],
+        ['Dificuldades intelectuais', 'Dificuldade de concentração, falhas de memória.'],
+        ['Humor depressivo', 'Perda de interesse, falta de prazer nos passatempos, depressão, despertar precoce, oscilação do humor durante o dia.'],
+        ['Sintomas somáticos musculares', 'Dores e cansaço muscular, rigidez, contrações musculares (mioclonias), ranger de dentes, voz insegura, aumento do tônus muscular.'],
+        ['Sintomas somáticos sensoriais', 'Zumbidos, visão turva, ondas de calor ou frio, sensação de fraqueza, sensação de formigamento.'],
+        ['Sintomas cardiovasculares', 'Taquicardia, palpitações, dor no peito, latejamento dos vasos, sensação de desmaio, extrassístoles.'],
+        ['Sintomas respiratórios', 'Pressão ou constrição no peito, sensação de sufocação, suspiros, dispneia.'],
+        ['Sintomas gastrintestinais', 'Dificuldade para engolir, flatulência, dor abdominal, queimação, plenitude abdominal, náuseas, vômitos, borborigmos, diarreia ou constipação, perda de peso.'],
+        ['Sintomas geniturinários', 'Micções frequentes, urgência miccional, amenorreia, menorragia, perda da libido, disfunção erétil, ejaculação precoce, anorgasmia.'],
+        ['Sintomas autonômicos', 'Boca seca, rubor, palidez, tendência à sudorese, tonturas, cefaleia tensional, piloereção.'],
+        ['Comportamento na entrevista', 'Tenso, pouco à vontade, inquietação, mãos agitadas, dedos crispados, tremor das mãos, testa franzida, expressão tensa, suspiros ou respiração rápida, palidez, deglutição frequente.'],
+      ].map(([title, text]) => ({ title, text })),
+    }],
+    score(a) {
+      const total = sum(a, range(1, 14));
+      const psi = sum(a, [1, 2, 3, 4, 5, 6, 14]);
+      const som = sum(a, [7, 8, 9, 10, 11, 12, 13]);
+      let sev;
+      if (total <= 7) sev = 'Ansiedade ausente ou mínima';
+      else if (total <= 17) sev = 'Ansiedade leve';
+      else if (total <= 24) sev = 'Ansiedade leve a moderada';
+      else if (total <= 30) sev = 'Ansiedade moderada a grave';
+      else sev = 'Ansiedade grave';
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 31 ? 4 : total >= 25 ? 3 : total >= 18 ? 2 : total >= 8 ? 1 : 0,
+        lines: [`Pontuação total: ${total} / 56`, `Ansiedade psíquica (itens 1–6 e 14): ${psi} · Ansiedade somática (itens 7–13): ${som}`],
+        alerts: [],
+        legend: '≤ 7 ausente/mínima · 8–17 leve · 18–24 leve a moderada · 25–30 moderada a grave · > 30 grave (os pontos de corte variam entre autores).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- YMRS (Young et al., 1978)
+  const ymrs = {
+    id: 'ymrs',
+    rater: 'clinician',
+    name: 'YMRS — Escala de Avaliação de Mania de Young',
+    short: 'YMRS',
+    topic: 'Mania',
+    minutes: 15,
+    instructions: 'Avaliar com base no relato do paciente sobre as últimas 48 horas e na observação durante a entrevista. Os itens 5, 6, 8 e 9 têm peso dobrado (0–8).',
+    sections: [{
+      items: [
+        clinItem('Humor e afeto elevados', '', numOpts([
+          'Ausente',
+          'Humor ou afeto discreta ou possivelmente aumentados, quando questionado',
+          'Relato subjetivo de elevação clara do humor; otimista, autoconfiante, alegre; afeto apropriado ao conteúdo do pensamento',
+          'Afeto elevado ou inapropriado ao conteúdo do pensamento; jocoso',
+          'Eufórico; risos inadequados; canta',
+        ])),
+        clinItem('Atividade motora — energia aumentada', '', numOpts([
+          'Ausente',
+          'Relato subjetivo de aumento da energia ou da atividade motora',
+          'Animado; gestos aumentados',
+          'Energia excessiva; às vezes hiperativo; inquieto (mas pode ser acalmado)',
+          'Excitação motora; hiperatividade contínua (não pode ser acalmado)',
+        ])),
+        clinItem('Interesse sexual', '', numOpts([
+          'Normal; sem aumento',
+          'Discreta ou possivelmente aumentado',
+          'Aumento subjetivo claro, quando questionado',
+          'Conteúdo sexual espontâneo; discurso centrado em temas sexuais; relata hipersexualidade',
+          'Comportamento sexual explícito (com pacientes, equipe ou entrevistador)',
+        ])),
+        clinItem('Sono', '', numOpts([
+          'Não relata diminuição do sono',
+          'Dorme até 1 hora a menos que o habitual',
+          'Dorme mais de 1 hora a menos que o habitual',
+          'Relata diminuição da necessidade de sono',
+          'Nega necessidade de sono',
+        ])),
+        clinItem('Irritabilidade', '', anchorOpts([
+          [0, 'Ausente'],
+          [2, 'Subjetivamente aumentada'],
+          [4, 'Irritável em alguns momentos da entrevista; episódios recentes de raiva ou irritação'],
+          [6, 'Irritável durante a maior parte da entrevista; ríspido e lacônico o tempo todo'],
+          [8, 'Hostil, não cooperativo; entrevista impossível'],
+        ], 2)),
+        clinItem('Fala (velocidade e quantidade)', '', anchorOpts([
+          [0, 'Sem aumento'],
+          [2, 'Sente-se mais falante que o habitual'],
+          [4, 'Aumento da velocidade ou da quantidade da fala em alguns momentos; prolixo às vezes'],
+          [6, 'Fala pressionada; aumento constante da velocidade e quantidade; difícil de interromper'],
+          [8, 'Fala pressionada, ininterruptível, contínua'],
+        ], 2)),
+        clinItem('Linguagem — distúrbio do pensamento', '', numOpts([
+          'Ausente',
+          'Circunstancial; discreta distraibilidade; pensamentos rápidos',
+          'Distraibilidade; perde o objetivo do pensamento; muda de assunto com frequência; pensamentos acelerados',
+          'Fuga de ideias; tangencialidade; difícil de acompanhar; rimas, ecolalia',
+          'Incoerência; comunicação impossível',
+        ])),
+        clinItem('Conteúdo do pensamento', '', anchorOpts([
+          [0, 'Normal'],
+          [2, 'Planos questionáveis; novos interesses'],
+          [4, 'Projeto(s) especial(is); hiper-religioso'],
+          [6, 'Ideias de grandeza ou paranoides; ideias de referência'],
+          [8, 'Delírios; alucinações'],
+        ], 2)),
+        clinItem('Comportamento disruptivo-agressivo', '', anchorOpts([
+          [0, 'Ausente; cooperativo'],
+          [2, 'Sarcástico; às vezes fala alto; defensivo'],
+          [4, 'Exigente; faz ameaças no ambiente'],
+          [6, 'Ameaça o entrevistador; grita; entrevista difícil'],
+          [8, 'Agressivo; destrutivo; entrevista impossível'],
+        ], 2)),
+        clinItem('Aparência', '', numOpts([
+          'Arrumado e vestido apropriadamente',
+          'Ligeiramente descuidado',
+          'Malcuidado; moderadamente desarrumado; vestido em excesso',
+          'Desarrumado; parcialmente vestido; maquiagem extravagante',
+          'Completamente descuidado; com muitos adornos; roupas bizarras',
+        ])),
+        clinItem('Insight (crítica)', '', numOpts([
+          'Presente; admite a doença; concorda com a necessidade de tratamento',
+          'Admite possível doença',
+          'Admite alteração do comportamento, mas nega a doença',
+          'Admite possível alteração do comportamento, mas nega a doença',
+          'Nega qualquer alteração do comportamento',
+        ])),
+      ],
+    }],
+    isHighlighted: (k, v) => ([5, 6, 8, 9].includes(k) ? v >= 4 : v >= 2),
+    score(a) {
+      const total = sum(a, range(1, 11));
+      let sev;
+      if (total <= 12) sev = 'Sem mania / eutimia';
+      else if (total <= 19) sev = 'Sintomas maniformes leves (hipomania)';
+      else if (total <= 25) sev = 'Mania moderada';
+      else sev = 'Mania grave';
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 26 ? 4 : total >= 20 ? 3 : total >= 13 ? 2 : 0,
+        lines: [`Pontuação total: ${total} / 60`],
+        alerts: [],
+        legend: '≤ 12 eutimia/remissão · 13–19 leve · 20–25 moderada · ≥ 26 grave (os pontos de corte variam entre autores).',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- BPRS (Overall & Gorham, 1962) — 18 itens
+  const bprs = {
+    id: 'bprs',
+    rater: 'clinician',
+    name: 'BPRS — Escala Breve de Avaliação Psiquiátrica (18 itens)',
+    short: 'BPRS',
+    topic: 'Psicose / psicopatologia geral',
+    minutes: 20,
+    instructions: 'Itens 1–2, 4–5, 8–9, 11–12 e 15 avaliados pelo relato do paciente; os demais, pela observação durante a entrevista.',
+    options: numOpts(['Ausente', 'Muito leve', 'Leve', 'Moderado', 'Moderadamente grave', 'Grave', 'Extremamente grave'], 1),
+    sections: [{
+      items: [
+        ['Preocupação somática', 'Grau de preocupação com a saúde física; medo de doença física; hipocondria.'],
+        ['Ansiedade', 'Preocupação, medo ou apreensão excessivos em relação ao presente ou ao futuro.'],
+        ['Retraimento afetivo', 'Falta de relacionamento com o entrevistador e com a situação da entrevista.'],
+        ['Desorganização conceitual', 'Grau de confusão, desconexão ou desorganização dos processos de pensamento.'],
+        ['Sentimentos de culpa', 'Preocupação ou remorso excessivos por comportamentos passados.'],
+        ['Tensão', 'Manifestações físicas e motoras de nervosismo, tensão e agitação.'],
+        ['Maneirismos e postura', 'Comportamento motor peculiar, bizarro ou não natural.'],
+        ['Grandiosidade', 'Autoestima exagerada; convicção de ter habilidades ou poderes incomuns.'],
+        ['Humor depressivo', 'Desânimo, tristeza, desesperança.'],
+        ['Hostilidade', 'Animosidade, desprezo, beligerância ou desdém pelos outros fora da entrevista.'],
+        ['Desconfiança', 'Crença (delirante ou não) de que os outros têm ou tiveram más intenções contra o paciente.'],
+        ['Comportamento alucinatório', 'Percepções sem estímulo externo correspondente.'],
+        ['Retardo motor', 'Lentificação ou redução dos movimentos e da fala; tônus corporal reduzido.'],
+        ['Falta de cooperação', 'Resistência, hostilidade ou falta de disposição para cooperar com o entrevistador.'],
+        ['Conteúdo incomum do pensamento', 'Conteúdo de pensamento estranho, incomum ou bizarro.'],
+        ['Embotamento afetivo', 'Redução da intensidade das emoções; falta de sentimento ou de envolvimento.'],
+        ['Excitação', 'Tom emocional elevado; agitação; aumento da reatividade.'],
+        ['Desorientação', 'Confusão ou falta de orientação em relação a pessoas, lugar ou tempo.'],
+      ].map(([title, text]) => ({ title, text })),
+    }],
+    isHighlighted: (k, v) => v >= 4,
+    score(a) {
+      const total = sum(a, range(1, 18));
+      const pos = sum(a, [4, 11, 12, 15]);
+      let sev;
+      if (total <= 30) sev = 'Psicopatologia ausente a leve';
+      else if (total <= 40) sev = 'Levemente doente';
+      else if (total <= 52) sev = 'Moderadamente doente';
+      else sev = 'Marcadamente doente ou mais';
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 53 ? 4 : total >= 41 ? 3 : total >= 31 ? 2 : 0,
+        lines: [`Pontuação total: ${total} (18–126)`, `Sintomas positivos (itens 4, 11, 12, 15): ${pos} / 28`],
+        alerts: [],
+        legend: 'Correspondência aproximada com a CGI (Leucht et al., 2005): ≈ 31 levemente · ≈ 41 moderadamente · ≈ 53 marcadamente doente.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- Y-BOCS — versão do entrevistador (Goodman et al., 1989)
+  const ybTime = () => numOpts([`Nenhum`, 'Menos de 1 h/dia, ou ocorrência ocasional', '1 a 3 h/dia, ou frequente', 'Mais de 3 e até 8 h/dia, ou muito frequente', `Mais de 8 h/dia, ou ocorrência quase constante`]);
+  const ybInterf = numOpts(['Nenhuma', 'Leve interferência nas atividades sociais ou ocupacionais, sem prejuízo do desempenho global', 'Interferência definida no desempenho social ou ocupacional, mas ainda controlável', 'Prejuízo substancial no desempenho social ou ocupacional', 'Incapacitante']);
+  const ybocsc = {
+    id: 'ybocsc',
+    rater: 'clinician',
+    name: 'Y-BOCS — Escala Yale-Brown de Sintomas Obsessivo-Compulsivos (versão do entrevistador)',
+    short: 'Y-BOCS (entrevistador)',
+    topic: 'TOC',
+    minutes: 15,
+    instructions: 'Avaliar a semana anterior, incluindo o momento da entrevista. Pontuar a média de ocorrência de cada item.',
+    sections: [
+      {
+        title: 'Obsessões',
+        items: [
+          clinItem('Tempo ocupado pelos pensamentos obsessivos', 'Quanto tempo você gasta com pensamentos obsessivos?', ybTime()),
+          clinItem('Interferência pelos pensamentos obsessivos', 'Quanto os pensamentos obsessivos interferem nas atividades sociais ou no trabalho?', ybInterf),
+          clinItem('Sofrimento relacionado aos pensamentos obsessivos', 'Quanto sofrimento os pensamentos obsessivos causam?', numOpts(['Nenhum', 'Leve, pouco perturbador', 'Moderado, perturbador, mas ainda controlável', 'Grave, muito perturbador', 'Extremo, sofrimento quase constante e incapacitante'])),
+          clinItem('Resistência às obsessões', 'Quanto esforço faz para resistir aos pensamentos obsessivos?', numOpts(['Sempre faz esforço para resistir, ou os sintomas são mínimos e não exigem resistência ativa', 'Tenta resistir na maior parte das vezes', 'Faz algum esforço para resistir', 'Cede a todas as obsessões sem tentar controlá-las, ainda que com alguma relutância', 'Cede completa e voluntariamente a todas as obsessões'])),
+          clinItem('Grau de controle sobre os pensamentos obsessivos', 'Quanto controle tem sobre os pensamentos obsessivos?', numOpts(['Controle total', 'Bom controle: geralmente consegue interromper ou afastar as obsessões com algum esforço', 'Controle moderado: às vezes consegue interromper ou afastar as obsessões', 'Pouco controle: raramente consegue interrompê-las; só consegue desviar a atenção com dificuldade', 'Nenhum controle: obsessões vividas como completamente involuntárias'])),
+        ],
+      },
+      {
+        title: 'Compulsões',
+        items: [
+          clinItem('Tempo gasto com comportamentos compulsivos', 'Quanto tempo você gasta executando compulsões?', ybTime()),
+          clinItem('Interferência pelos comportamentos compulsivos', 'Quanto as compulsões interferem nas atividades sociais ou no trabalho?', ybInterf),
+          clinItem('Desconforto associado ao comportamento compulsivo', 'Como se sentiria se fosse impedido de executar as compulsões?', numOpts(['Nenhum', 'Apenas levemente ansioso se impedido', 'A ansiedade aumenta, mas permanece controlável', 'Aumento proeminente e muito perturbador da ansiedade', 'Ansiedade incapacitante'])),
+          clinItem('Resistência às compulsões', 'Quanto esforço faz para resistir às compulsões?', numOpts(['Sempre faz esforço para resistir, ou os sintomas são mínimos e não exigem resistência ativa', 'Tenta resistir na maior parte das vezes', 'Faz algum esforço para resistir', 'Cede a quase todas as compulsões sem tentar controlá-las, ainda que com alguma relutância', 'Cede completa e voluntariamente a todas as compulsões'])),
+          clinItem('Grau de controle sobre as compulsões', 'Quanto controle tem sobre as compulsões?', numOpts(['Controle total', 'Bom controle: sente pressão para executar, mas tem algum controle voluntário', 'Controle moderado: forte pressão; só controla com dificuldade', 'Pouco controle: pressão muito forte; só consegue adiar com dificuldade', 'Nenhum controle: pressão completamente involuntária e irresistível'])),
+        ],
+      },
+    ],
+    score(a) {
+      const obs = sum(a, [1, 2, 3, 4, 5]);
+      const comp = sum(a, [6, 7, 8, 9, 10]);
+      const total = obs + comp;
+      let sev;
+      if (total <= 7) sev = 'Subclínico';
+      else if (total <= 15) sev = 'Leve';
+      else if (total <= 23) sev = 'Moderado';
+      else if (total <= 31) sev = 'Grave';
+      else sev = 'Extremo';
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 24 ? 4 : total >= 16 ? 3 : total >= 8 ? 2 : 0,
+        lines: [`Obsessões: ${obs} / 20`, `Compulsões: ${comp} / 20`, `Escore total: ${total} / 40`],
+        alerts: [],
+        legend: '0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- C-SSRS — versão de triagem (Posner et al., Columbia)
+  const SIM_NAO_C = [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }];
+  const cssrs = {
+    id: 'cssrs',
+    rater: 'clinician',
+    name: 'C-SSRS — Escala Columbia de Avaliação da Gravidade do Risco de Suicídio (triagem)',
+    short: 'C-SSRS',
+    topic: 'Risco de suicídio',
+    minutes: 5,
+    itemsText: '6 perguntas',
+    instructions: 'Pergunte ao paciente sobre o último mês (perguntas 1 a 5) e sobre toda a vida (pergunta 6). As perguntas 3 a 5 só são feitas se a resposta à 2 for "Sim".',
+    sections: [{
+      items: [
+        { key: 'c1', label: '1', text: 'Desejo de estar morto: no último mês, você desejou estar morto ou desejou poder dormir e não acordar mais?', options: SIM_NAO_C },
+        { key: 'c2', label: '2', text: 'Pensamentos suicidas: no último mês, você teve realmente algum pensamento de se matar?', options: SIM_NAO_C },
+        { key: 'c3', label: '3', text: 'Pensamentos suicidas com método (sem plano específico ou intenção de agir): você pensou em como poderia fazer isso?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
+        { key: 'c4', label: '4', text: 'Intenção suicida sem plano específico: você teve esses pensamentos e alguma intenção de agir de acordo com eles?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
+        { key: 'c5', label: '5', text: 'Intenção suicida com plano específico: você começou a elaborar ou elaborou os detalhes de como se matar? Você pretende levar adiante esse plano?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
+        { key: 'c6', label: '6', text: 'Comportamento suicida: alguma vez na vida você fez alguma coisa, começou a fazer alguma coisa ou se preparou para fazer alguma coisa para acabar com a sua vida? (Ex.: juntou comprimidos, obteve uma arma, doou objetos de valor, escreveu testamento ou bilhete de suicídio; tirou comprimidos do frasco mas não os tomou, pegou uma arma mas mudou de ideia ou alguém a tirou de você, subiu num telhado mas não pulou; ou realmente tomou comprimidos, tentou se dar um tiro, se cortou, tentou se enforcar etc.)', options: SIM_NAO_C },
+        { key: 'c6b', label: '6b', text: 'Se sim: foi nos últimos 3 meses?', options: SIM_NAO_C, showIf: (a) => a.c6 === 1 },
+      ],
+    }],
+    score(a) {
+      const high = a.c4 === 1 || a.c5 === 1 || (a.c6 === 1 && a.c6b === 1);
+      const mod = !high && (a.c3 === 1 || a.c6 === 1);
+      const low = !high && !mod && (a.c1 === 1 || a.c2 === 1);
+      const risk = high ? 'Risco ALTO' : mod ? 'Risco moderado' : low ? 'Risco baixo' : 'Sem ideação ou comportamento suicida';
+      const lines = [];
+      if (a.c1 === 1) lines.push('Desejo de estar morto no último mês');
+      if (a.c2 === 1) lines.push('Pensamentos suicidas no último mês');
+      if (a.c3 === 1) lines.push('Pensou em método');
+      if (a.c4 === 1) lines.push('Intenção de agir');
+      if (a.c5 === 1) lines.push('Plano específico');
+      if (a.c6 === 1) lines.push(`Comportamento suicida na vida${a.c6b === 1 ? ' — nos últimos 3 meses' : a.c6b === 0 ? ' — há mais de 3 meses' : ''}`);
+      const alerts = [];
+      if (high) alerts.push('Risco alto de suicídio: considerar avaliação imediata e medidas de segurança.');
+      return {
+        headline: risk,
+        level: high ? 4 : mod ? 3 : low ? 2 : 0,
+        lines: lines.length ? lines : ['Todas as respostas "Não".'],
+        alerts,
+        legend: 'Baixo: sim apenas em 1 e/ou 2 · Moderado: sim em 3, ou comportamento há mais de 3 meses · Alto: sim em 4 ou 5, ou comportamento nos últimos 3 meses.',
+      };
+    },
+  };
+
   // ---------------------------------------------------------------- utilidades
   function range(a, b) {
     const out = [];
@@ -1265,7 +1816,9 @@
   }
 
   const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs'];
-  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs };
+  /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
+  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs'];
+  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs };
 
   function itemsText(scale) {
     return scale.itemsText || `${countItems(scale)} itens`;
@@ -1277,7 +1830,7 @@
     return c;
   }
 
-  const api = { SCALES, ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems, itemsText, cleanInput, answerLabel };
+  const api = { SCALES, ORDER, CLIN_ORDER, forEachItem, optionsFor, isVisible, missing, sanitize, countItems, itemsText, cleanInput, answerLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Escalas = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,8 +34,27 @@
       copie para o prontuário o que precisar. Mantenha esta aba aberta até o paciente responder.
     </div>
 
-    <section class="card no-print" id="newCard">
-      <h2>Nova aplicação</h2>
+    <section class="no-print" id="homeView">
+      <h1 class="home-title">O que você quer aplicar?</h1>
+      <div class="mode-grid">
+        <button class="mode-card" type="button" id="goSelf">
+          <span class="mode-icon">📱</span>
+          <strong>Escalas de autorrelato</strong>
+          <span class="muted">O paciente responde. Você gera um link e envia por WhatsApp; o resultado chega aqui.</span>
+        </button>
+        <button class="mode-card" type="button" id="goClin">
+          <span class="mode-icon">🩺</span>
+          <strong>Escalas preenchidas pelo médico</strong>
+          <span class="muted">Você mesmo preenche aqui, durante a consulta. Sem link para o paciente.</span>
+        </button>
+      </div>
+    </section>
+
+    <div class="no-print hidden" id="backBar"><button class="btn ghost sm" type="button" id="backHome">← Início</button></div>
+
+    <section class="card no-print hidden" id="newCard">
+      <h2>Escalas de autorrelato</h2>
+      <p class="muted small">O paciente responde pelo celular, em um link que você envia.</p>
       <label class="field">
         <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador, não é enviada ao servidor)</span></span>
         <input type="text" id="label" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
@@ -48,6 +67,22 @@
       </div>
       <div id="newLink"></div>
     </section>
+
+    <section class="card no-print hidden" id="clinCard">
+      <h2>Escalas preenchidas pelo médico</h2>
+      <p class="muted small">Preenchidas por você nesta tela. As respostas não são enviadas a lugar nenhum: ficam só nesta aba.</p>
+      <label class="field">
+        <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador)</span></span>
+        <input type="text" id="clinLabel" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
+      </label>
+      <p class="pick-label">Escalas a preencher</p>
+      <div class="scale-picker" id="clinPicker"></div>
+      <div class="btn-row">
+        <button class="btn primary" id="clinStartBtn" type="button">Preencher</button>
+        <span class="small" id="clinMsg" role="alert"></span>
+      </div>
+    </section>
+    <section class="no-print" id="clinForm"></section>
 
     <section class="no-print">
       <div class="btn-row list-head">
@@ -63,6 +98,7 @@
   <script src="/ui.js"></script>
   <script src="/scales.js"></script>
   <script src="/crypto.js"></script>
+  <script src="/form.js"></script>
   <script src="/doctor.js"></script>
 </body>
 </html>

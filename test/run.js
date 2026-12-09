@@ -83,6 +83,30 @@ assert.match(E.SCALES.assist.score({ ...as, q8: 2 }).alerts[0], /injetáveis/);
 // Fagerström
 assert.match(E.SCALES.fagerstrom.score({ 1: 3, 2: 1, 3: 1, 4: 2, 5: 1, 6: 0 }).headline, /^8 — Dependência de grau muito elevado/);
 assert.match(E.SCALES.fagerstrom.score({ 1: 0, 2: 0, 3: 0, 4: 1, 5: 1, 6: 1 }).headline, /^3 — Dependência de grau baixo/);
+assert.match(E.SCALES.cgi.score({ 1: 6, 2: 0 }).headline, /^CGI-S 6 — Gravemente doente$/);
+assert.ok(!E.ORDER.includes('cgi') && E.CLIN_ORDER.includes('cgi'));
+// escalas do médico
+const hd = {}; for (let i = 1; i <= 17; i++) hd[i] = 1;
+assert.match(E.SCALES.hamd.score(hd).headline, /^17 — Depressão moderada/);
+assert.match(E.SCALES.hamd.score(hd).alerts[0], /suicídio/);
+const md = {}; for (let i = 1; i <= 10; i++) md[i] = 2;
+assert.match(E.SCALES.madrs.score(md).headline, /^20 — Depressão moderada/);
+assert.strictEqual(E.optionsFor(E.SCALES.madrs, E.SCALES.madrs.sections[0].items[0]).length, 7); // 0–6
+const ha = {}; for (let i = 1; i <= 14; i++) ha[i] = 2;
+assert.match(E.SCALES.hama.score(ha).headline, /^28 — Ansiedade moderada a grave/);
+assert.ok(E.SCALES.hama.score(ha).lines[1].includes('psíquica (itens 1–6 e 14): 14'));
+const ym = {}; for (let i = 1; i <= 11; i++) ym[i] = [5, 6, 8, 9].includes(i) ? 4 : 1;
+assert.match(E.SCALES.ymrs.score(ym).headline, /^23 — Mania moderada/);
+const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 2;
+assert.match(E.SCALES.bprs.score(bp).headline, /^36 — Levemente doente/);
+const yc = {}; for (let i = 1; i <= 10; i++) yc[i] = 2;
+assert.match(E.SCALES.ybocsc.score(yc).headline, /^20 — Moderado/);
+assert.deepStrictEqual(E.missing(E.SCALES.cssrs, { c1: 1, c2: 0, c6: 0 }), []);
+assert.deepStrictEqual(E.missing(E.SCALES.cssrs, { c1: 1, c2: 1, c6: 1 }), ['c3', 'c4', 'c5', 'c6b']);
+assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 0 }).headline, /Risco baixo/);
+assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 1, c3: 1, c4: 0, c5: 0, c6: 0 }).headline, /Risco moderado/);
+assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 1, c6b: 1 }).headline, /Risco ALTO/);
+for (const id of E.CLIN_ORDER) assert.ok(!E.ORDER.includes(id), id);
 console.log('✓ pontuação');
 
 // --- fluxo completo
@@ -112,12 +136,17 @@ console.log('✓ pontuação');
     await doc.fill('#password', 'teste-123');
     await doc.click('#loginForm button');
     await doc.waitForSelector('#mainView:not([hidden])');
+    await doc.setViewportSize({ width: 1100, height: 900 });
+    await doc.screenshot({ path: path.join(shots, 'medico-inicio.png') });
+    assert.ok(!(await doc.isVisible('#newCard')) && !(await doc.isVisible('#clinCard')), 'tela inicial mostra só as duas opções');
+    // escalas do médico não aparecem no link do paciente
+    await doc.click('#goSelf');
+    assert.strictEqual(await doc.locator('#picker input[value="cgi"]').count(), 0);
     await doc.fill('#label', 'Paciente Teste');
     for (const id of E.ORDER) await doc.check(`#picker input[value="${id}"]`);
     await doc.click('#createBtn');
     const link = await doc.textContent('.linkbox code');
     assert.match(link, new RegExp('^' + base + '/r#[A-Za-z0-9_-]{22}$'), link); // link curto: /r#<chave de 22 caracteres>
-    await doc.setViewportSize({ width: 1100, height: 900 });
     await doc.screenshot({ path: path.join(shots, 'medico-painel.png') });
 
     // paciente, em outro navegador (sem cookie do médico)
@@ -212,6 +241,52 @@ console.log('✓ pontuação');
     assert.ok(!/tabaco/i.test(itTxt));   // tabaco não usado: fora
     await doc.evaluate(() => { document.querySelectorAll('details.items')[0].open = true; });
     await (await doc.$('#resultView')).screenshot({ path: path.join(shots, 'medico-resultados.png') });
+
+    // escala preenchida pelo médico: sem link, nada vai ao servidor
+    const reqs = [];
+    doc.on('request', (r) => { if (r.method() === 'POST' && !r.url().endsWith('/api/doctor/status')) reqs.push(r.url()); });
+    await doc.click('#backHome');
+    await doc.click('#goClin');
+    await doc.fill('#clinLabel', 'Paciente CGI');
+    await doc.check('#clinPicker input[value="cgi"]');
+    await doc.click('#clinStartBtn');
+    await doc.click('#clinDoneBtn');
+    await doc.waitForSelector('#clinFormMsg:has-text("Faltam 2 itens")');
+    await doc.check('input[name="cgi_1"][value="4"]', { force: true });
+    await doc.check('input[name="cgi_2"][value="2"]', { force: true });
+    await doc.screenshot({ path: path.join(shots, 'medico-cgi-form.png'), fullPage: true });
+    await doc.click('#clinDoneBtn');
+    await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
+    const cgiRes = await doc.textContent('#resultView');
+    assert.match(cgiRes, /CGI-S 4 — Moderadamente doente · CGI-I 2 — Muito melhor/);
+    assert.match(await doc.textContent('#list'), /Paciente CGI.*Preenchida pelo médico/);
+    await doc.click('button:has-text("Copiar resultado")');
+    assert.match(await doc.evaluate(() => navigator.clipboard.readText()), /• CGI: CGI-S 4/);
+    assert.deepStrictEqual(reqs, [], 'escala do médico não deve enviar nada ao servidor');
+    await doc.screenshot({ path: path.join(shots, 'medico-cgi-resultado.png'), fullPage: true });
+    // todas as escalas do médico de uma vez (primeira opção de cada item visível)
+    await doc.click('#backHome');
+    await doc.click('#goClin');
+    for (const id of E.CLIN_ORDER) await doc.check(`#clinPicker input[value="${id}"]`);
+    await doc.click('#clinStartBtn');
+    for (const id of E.CLIN_ORDER) {
+      const scale = E.SCALES[id];
+      const items = [];
+      E.forEachItem(scale, (item, k) => items.push([item, k]));
+      for (const [item, k] of items) {
+        if (!(await doc.isVisible(`#q_${id}_${k}`))) continue;
+        const v = id === 'cssrs' ? 0 : E.optionsFor(scale, item)[1].v;
+        await doc.check(`input[name="${id}_${k}"][value="${v}"]`, { force: true });
+      }
+    }
+    await doc.click('#clinDoneBtn');
+    await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
+    const allRes = await doc.textContent('#resultView');
+    assert.match(allRes, /HAM-D — .*17 — Depressão moderada/s);
+    assert.match(allRes, /MADRS — .*10 — Depressão leve/s);
+    assert.match(allRes, /Sem ideação ou comportamento suicida/);
+    assert.deepStrictEqual(reqs, [], 'escalas do médico não devem enviar nada ao servidor');
+    await doc.screenshot({ path: path.join(shots, 'medico-todas.png'), fullPage: true });
 
     // servidor não guarda mais nada após a leitura
     await doc.waitForTimeout(500);

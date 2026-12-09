@@ -307,3 +307,20 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 
 .sec-title { margin-top: 22px; }
 .q-hint { font-size: 0.85rem; color: var(--ink-2); margin: -6px 0 12px; }
+
+/* tela inicial: escolha do tipo de escala */
+.home-title { margin: 8px 0 16px; }
+.mode-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 24px; }
+.mode-card {
+  display: flex; flex-direction: column; gap: 6px; text-align: left;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 22px; font: inherit; color: var(--ink); cursor: pointer;
+  transition: border-color .15s, transform .15s;
+}
+.mode-card:hover, .mode-card:focus-visible { border-color: var(--accent); transform: translateY(-1px); outline: none; }
+.mode-card strong { font-size: 1.1rem; }
+.mode-card .muted { font-size: 0.92rem; }
+.mode-icon { font-size: 1.8rem; line-height: 1; }
+#backBar { margin: 0 0 12px; }
+.clin-scale { margin-bottom: 16px; }
+.badge.clin { background: var(--accent-soft); color: var(--accent); }

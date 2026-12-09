@@ -3,7 +3,9 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas incluídas:** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC e Y-BOCS.
+**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC e Y-BOCS.
+
+**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 17, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador) e C-SSRS (triagem).
 
 ## Como funciona
 
