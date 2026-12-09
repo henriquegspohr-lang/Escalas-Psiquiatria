@@ -107,6 +107,16 @@ assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 0 }).headline, /Risco baix
 assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 1, c3: 1, c4: 0, c5: 0, c6: 0 }).headline, /Risco moderado/);
 assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 1, c6b: 1 }).headline, /Risco ALTO/);
 for (const id of E.CLIN_ORDER) assert.ok(!E.ORDER.includes(id), id);
+// infantis
+const sn = {}; for (let i = 1; i <= 26; i++) sn[i] = i <= 6 || (i >= 19 && i <= 22) ? 2 : 0;
+assert.match(E.SCALES.snap4.score(sn).headline, /TDAH \(predominantemente desatento\) · sugestivo de TOD/);
+const mc = {}; for (let i = 1; i <= 20; i++) mc[i] = [2, 5, 12].includes(i) ? 0 : 1;
+assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
+assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
+const ca = {}; for (let i = 1; i <= 15; i++) ca[i] = 2; ca[1] = 2.5;
+assert.match(E.SCALES.cars.score(ca).headline, /^30,5 — Autismo leve a moderado/);
+assert.strictEqual(E.sanitize(E.SCALES.cars, ca)[1], 2.5);
+for (const id of ['snap4', 'mchat', 'cars']) assert.match(E.SCALES[id].name, /infantil/);
 console.log('✓ pontuação');
 
 // --- fluxo completo
@@ -227,6 +237,8 @@ console.log('✓ pontuação');
     assert.match(res, /32\/32 — rastreio POSITIVO para hipomania/);
     assert.match(res, /Álcool 26 — intervenção breve/);         // ASSIST v3.1: 2+3+4+5+6+6
     assert.match(res, /7 — Dependência de grau elevado/);            // Fagerström
+    assert.match(res, /Abaixo do ponto de corte para TDAH/);          // SNAP-IV: tudo "nem um pouco"
+    assert.match(res, /M-CHAT-R .*3 — Risco médio/s);               // M-CHAT: tudo "Sim" → risco nos itens 2, 5 e 12
     // botões de cópia
     await doc.click('button:has-text("Copiar resultado")');
     const resTxt = await doc.evaluate(() => navigator.clipboard.readText());
@@ -285,6 +297,7 @@ console.log('✓ pontuação');
     assert.match(allRes, /HAM-D — .*17 — Depressão moderada/s);
     assert.match(allRes, /MADRS — .*10 — Depressão leve/s);
     assert.match(allRes, /Sem ideação ou comportamento suicida/);
+    assert.match(allRes, /CARS — .*22,5 — Sem autismo/s);      
     assert.deepStrictEqual(reqs, [], 'escalas do médico não devem enviar nada ao servidor');
     await doc.screenshot({ path: path.join(shots, 'medico-todas.png'), fullPage: true });
 

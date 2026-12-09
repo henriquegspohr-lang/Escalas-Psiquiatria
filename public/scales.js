@@ -1726,6 +1726,262 @@
     },
   };
 
+  // ================================================================ INFÂNCIA E ADOLESCÊNCIA
+
+  // ---------------------------------------------------------------- SNAP-IV (Swanson; versão brasileira de Mattos et al., 2006)
+  const snap4 = {
+    id: 'snap4',
+    forParents: true,
+    name: 'SNAP-IV — Questionário para TDAH e TOD (infantil)',
+    short: 'SNAP-IV (infantil)',
+    topic: 'Infantil · TDAH e TOD — respondido por pais ou professores',
+    minutes: 5,
+    instructions:
+      'Questionário sobre a criança ou o adolescente, para ser respondido pelos pais ou pelo professor. ' +
+      'Para cada item, escolha a opção que melhor descreve a criança/adolescente.',
+    options: ['Nem um pouco', 'Só um pouco', 'Bastante', 'Demais'].map((label, v) => ({ v, label })),
+    sections: [
+      {
+        title: 'Desatenção',
+        items: [
+          'Não consegue prestar muita atenção a detalhes ou comete erros por descuido nos trabalhos da escola ou tarefas',
+          'Tem dificuldade de manter a atenção em tarefas ou atividades de lazer',
+          'Parece não estar ouvindo quando se fala diretamente com ele',
+          'Não segue instruções até o fim e não termina deveres de escola, tarefas ou obrigações',
+          'Tem dificuldade para organizar tarefas e atividades',
+          'Evita, não gosta ou se envolve contra a vontade em tarefas que exigem esforço mental prolongado',
+          'Perde coisas necessárias para atividades (por exemplo: brinquedos, deveres da escola, lápis ou livros)',
+          'Distrai-se com estímulos externos',
+          'É esquecido em atividades do dia a dia',
+        ].map((t) => ({ text: t })),
+      },
+      {
+        title: 'Hiperatividade / impulsividade',
+        items: [
+          'Mexe com as mãos ou os pés ou se remexe na cadeira',
+          'Sai do lugar na sala de aula ou em outras situações em que se espera que fique sentado',
+          'Corre de um lado para outro ou sobe demais nas coisas em situações em que isso é inapropriado',
+          'Tem dificuldade em brincar ou envolver-se em atividades de lazer de forma calma',
+          'Não para ou frequentemente está "a mil por hora"',
+          'Fala em excesso',
+          'Responde às perguntas de forma precipitada, antes de elas terem sido terminadas',
+          'Tem dificuldade de esperar sua vez',
+          'Interrompe os outros ou se intromete (por exemplo: mete-se nas conversas ou jogos)',
+        ].map((t) => ({ text: t })),
+      },
+      {
+        title: 'Oposição e desafio',
+        items: [
+          'Descontrola-se',
+          'Discute com adultos',
+          'Desafia ativamente ou se recusa a seguir pedidos ou regras de adultos',
+          'Faz coisas de propósito que incomodam outras pessoas',
+          'Culpa os outros pelos seus erros ou mau comportamento',
+          'É irritável ou facilmente incomodado pelos outros',
+          'É zangado e ressentido',
+          'É maldoso ou vingativo',
+        ].map((t) => ({ text: t })),
+      },
+    ],
+    score(a) {
+      const cnt = (ns) => ns.filter((n) => a[n] >= 2).length;
+      const des = cnt(range(1, 9));
+      const hip = cnt(range(10, 18));
+      const tod = cnt(range(19, 26));
+      const mean = (ns) => (sum(a, ns) / ns.length).toFixed(2).replace('.', ',');
+      const tdah = des >= 6 || hip >= 6;
+      const tipo = des >= 6 && hip >= 6 ? 'combinado' : des >= 6 ? 'predominantemente desatento' : 'predominantemente hiperativo/impulsivo';
+      const headline = (tdah ? `Sintomas sugestivos de TDAH (${tipo})` : 'Abaixo do ponto de corte para TDAH') + (tod >= 4 ? ' · sugestivo de TOD' : '');
+      return {
+        headline,
+        level: tdah && tod >= 4 ? 3 : tdah || tod >= 4 ? 3 : des >= 4 || hip >= 4 ? 2 : 0,
+        lines: [
+          `Desatenção (1–9): ${des} de 9 itens "bastante" ou "demais" (média ${mean(range(1, 9))})`,
+          `Hiperatividade/impulsividade (10–18): ${hip} de 9 itens "bastante" ou "demais" (média ${mean(range(10, 18))})`,
+          `Oposição e desafio (19–26): ${tod} de 8 itens "bastante" ou "demais" (média ${mean(range(19, 26))})`,
+        ],
+        alerts: [],
+        legend: '≥ 6 itens "bastante/demais" em desatenção e/ou hiperatividade: mais sintomas que o esperado (sugestivo de TDAH). ≥ 4 em oposição/desafio: sugestivo de TOD. O diagnóstico exige avaliação clínica, sintomas em mais de um ambiente e prejuízo.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- M-CHAT-R (Robins, Fein & Barton, 2009)
+  // Respostas de risco: "Não" em todos os itens, exceto 2, 5 e 12 (risco = "Sim").
+  const MCHAT_RISK_YES = [2, 5, 12];
+  const mchatRisk = (k, v) => (MCHAT_RISK_YES.includes(k) ? v === 1 : v === 0);
+  const mchat = {
+    id: 'mchat',
+    forParents: true,
+    name: 'M-CHAT-R — Rastreamento de Autismo em Crianças Pequenas (infantil, 16–30 meses)',
+    short: 'M-CHAT-R (infantil)',
+    topic: 'Infantil · Rastreio de autismo (16–30 meses) — respondido pelos pais',
+    minutes: 5,
+    instructions:
+      'Por favor, responda às questões abaixo sobre o seu filho. Pense em como o seu filho geralmente se comporta. ' +
+      'Se você viu o seu filho apresentar o comportamento descrito poucas vezes, ou seja, se não é um comportamento frequente, responda "Não". ' +
+      'Responda "Sim" ou "Não" para todas as questões.',
+    options: SIM_NAO,
+    sections: [
+      {
+        items: [
+          'Se você apontar para qualquer coisa do outro lado do cômodo, o seu filho olha para o que você está apontando? (Por exemplo, se você apontar para um brinquedo ou um animal, o seu filho olha para o brinquedo ou para o animal?)',
+          'Alguma vez você já se perguntou se o seu filho pode ser surdo?',
+          'O seu filho brinca de faz de conta? (Por exemplo, finge que está bebendo em um copo vazio, finge que está falando ao telefone ou finge que está dando comida a uma boneca ou a um bichinho de pelúcia?)',
+          'O seu filho gosta de subir nas coisas? (Por exemplo, móveis, brinquedos de parque ou escadas)',
+          'O seu filho faz movimentos estranhos com os dedos perto dos olhos? (Por exemplo, mexe os dedos em frente aos olhos e fica olhando para eles?)',
+          'O seu filho aponta com o dedo para pedir algo ou para conseguir ajuda? (Por exemplo, aponta para um biscoito ou brinquedo fora do alcance dele?)',
+          'O seu filho aponta com o dedo para mostrar algo interessante para você? (Por exemplo, aponta para um avião no céu ou um caminhão grande na rua)',
+          'O seu filho se interessa por outras crianças? (Por exemplo, olha para outras crianças, sorri para elas ou se aproxima delas?)',
+          'O seu filho traz coisas para mostrar para você ou as segura para que você as veja — não para conseguir ajuda, mas apenas para compartilhar? (Por exemplo, mostra uma flor, um bichinho de pelúcia ou um caminhão de brinquedo)',
+          'O seu filho responde quando você o chama pelo nome? (Por exemplo, olha para você, fala ou balbucia, ou para o que está fazendo quando você o chama pelo nome?)',
+          'Quando você sorri para o seu filho, ele sorri de volta para você?',
+          'O seu filho fica muito incomodado com barulhos do dia a dia? (Por exemplo, grita ou chora ao ouvir barulhos como o do liquidificador ou de música alta?)',
+          'O seu filho anda?',
+          'O seu filho olha nos seus olhos quando você está falando ou brincando com ele, ou vestindo a roupa dele?',
+          'O seu filho tenta imitar o que você faz? (Por exemplo, quando você dá tchau, bate palmas ou joga um beijo, ele repete o que você faz?)',
+          'Quando você vira a cabeça para olhar para alguma coisa, o seu filho olha ao redor para ver o que você está olhando?',
+          'O seu filho tenta fazer você olhar para ele? (Por exemplo, olha para você para ser elogiado ou aplaudido, ou diz "olha, mãe!")',
+          'O seu filho compreende quando você pede para ele fazer alguma coisa? (Por exemplo, sem você apontar, ele entende quando você pede "coloca o copo na mesa" ou "liga a televisão"?)',
+          'Quando acontece algo novo, o seu filho olha para o seu rosto para ver como você se sente sobre o que aconteceu? (Por exemplo, se ele ouve um barulho estranho, vê algo engraçado ou um brinquedo novo, ele olha para o seu rosto?)',
+          'O seu filho gosta de atividades de movimento? (Por exemplo, ser balançado ou pular nos seus joelhos)',
+        ].map((t) => ({ text: t })),
+      },
+    ],
+    isHighlighted: mchatRisk,
+    score(a) {
+      const risk = range(1, 20).filter((k) => a[k] !== undefined && mchatRisk(k, a[k]));
+      const n = risk.length;
+      let cls;
+      if (n <= 2) cls = 'Baixo risco';
+      else if (n <= 7) cls = 'Risco médio — aplicar a Entrevista de Seguimento (M-CHAT-R/F)';
+      else cls = 'Alto risco — encaminhar para avaliação diagnóstica e intervenção precoce';
+      return {
+        headline: `${n} — ${cls}`,
+        level: n >= 8 ? 4 : n >= 3 ? 3 : 0,
+        lines: [`Respostas de risco: ${n} de 20${n ? ` (itens ${risk.join(', ')})` : ''}`],
+        alerts: [],
+        legend: '0–2 baixo risco (repetir aos 24 meses se < 24 meses) · 3–7 risco médio: Entrevista de Seguimento; se ≥ 2 itens persistirem, rastreio positivo · 8–20 alto risco: encaminhar sem necessidade de seguimento. Risco = "Não", exceto nos itens 2, 5 e 12 (risco = "Sim").',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- CARS (Schopler et al.; versão brasileira de Pereira, Riesgo & Wagner, 2008)
+  const carsItem = (title, a1, a2, a3, a4) => ({
+    title,
+    text: '',
+    options: [
+      { v: 1, label: `1 — ${a1}` }, { v: 1.5, label: '1,5 — intermediário' },
+      { v: 2, label: `2 — ${a2}` }, { v: 2.5, label: '2,5 — intermediário' },
+      { v: 3, label: `3 — ${a3}` }, { v: 3.5, label: '3,5 — intermediário' },
+      { v: 4, label: `4 — ${a4}` },
+    ],
+  });
+  const cars = {
+    id: 'cars',
+    rater: 'clinician',
+    name: 'CARS — Escala de Avaliação do Autismo na Infância (infantil)',
+    short: 'CARS (infantil)',
+    topic: 'Infantil · Autismo',
+    minutes: 20,
+    instructions: 'Avaliar com base na observação da criança e nas informações dos pais, comparando com crianças típicas da mesma idade. Os valores 1,5 / 2,5 / 3,5 indicam que o comportamento fica entre duas descrições.',
+    sections: [{
+      items: [
+        carsItem('Relações pessoais',
+          'Nenhuma evidência de dificuldade: comportamento adequado à idade; alguma timidez ou nervosismo, mas não atípicos',
+          'Levemente anormais: evita olhar nos olhos, evita o adulto ou fica agitada se a interação é forçada, timidez excessiva, agarra-se aos pais mais que o esperado',
+          'Moderadamente anormais: às vezes parece alheia ao adulto; são necessárias tentativas persistentes para obter sua atenção; contato mínimo iniciado pela criança',
+          'Gravemente anormais: consistentemente alheia ao que o adulto faz; quase nunca responde ou inicia contato'),
+        carsItem('Imitação',
+          'Adequada: imita sons, palavras e movimentos adequados ao seu nível de habilidade',
+          'Levemente anormal: imita comportamentos simples na maior parte do tempo; às vezes só após estímulo ou com atraso',
+          'Moderadamente anormal: imita só parte do tempo, com muita persistência e ajuda do adulto; frequentemente com atraso',
+          'Gravemente anormal: raramente ou nunca imita sons, palavras ou movimentos, mesmo com estímulo e ajuda'),
+        carsItem('Resposta emocional',
+          'Adequada à situação e à idade (expressão facial, postura e conduta)',
+          'Levemente anormal: ocasionalmente tipo ou grau inadequado de reação emocional; às vezes sem relação com o ambiente',
+          'Moderadamente anormal: sinais claros de reação inadequada (inibida ou excessiva); caretas, risos ou rigidez sem causa aparente',
+          'Gravemente anormal: respostas raramente adequadas; difícil mudar o humor, ou muda muito sem que nada tenha mudado'),
+        carsItem('Uso corporal',
+          'Adequado à idade: move-se com facilidade, agilidade e coordenação normais',
+          'Levemente anormal: pequenas peculiaridades (falta de jeito, movimentos repetitivos, pouca coordenação, raros movimentos incomuns)',
+          'Moderadamente anormal: comportamentos claramente estranhos: movimentos peculiares dos dedos ou do corpo, autoagressão, balanceio, girar, andar na ponta dos pés',
+          'Gravemente anormal: movimentos desse tipo intensos ou frequentes, que persistem apesar das tentativas de desencorajá-los'),
+        carsItem('Uso de objetos',
+          'Interesse e uso adequados de brinquedos e objetos para o nível de habilidade',
+          'Levemente inadequado: interesse atípico ou brincadeira imatura (bater ou chupar os brinquedos)',
+          'Moderadamente inadequado: pouco interesse, ou uso estranho: foca em partes insignificantes, fascínio por reflexos, move uma parte repetidamente, brinca com um único objeto',
+          'Gravemente inadequado: o mesmo, com maior frequência e intensidade; muito difícil distraí-la dessas atividades'),
+        carsItem('Resposta a mudanças',
+          'Adequada à idade: percebe e comenta mudanças na rotina, mas as aceita sem angústia excessiva',
+          'Levemente anormal: quando o adulto tenta mudar a tarefa, continua a mesma atividade ou usa os mesmos materiais',
+          'Moderadamente anormal: resiste ativamente às mudanças; tenta manter a atividade antiga; fica zangada ou infeliz',
+          'Gravemente anormal: reação intensa à mudança; se forçada, pode ficar extremamente zangada, não cooperativa ou ter acessos de raiva'),
+        carsItem('Resposta visual',
+          'Adequada à idade: a visão é usada junto com os outros sentidos para explorar objetos novos',
+          'Levemente anormal: precisa ser lembrada de olhar para os objetos; interesse maior por espelhos ou luzes; às vezes olha fixamente para o vazio ou evita o olhar',
+          'Moderadamente anormal: precisa ser lembrada com frequência; olha para o vazio, evita o olhar, olha objetos de ângulos incomuns ou muito perto dos olhos',
+          'Gravemente anormal: evita consistentemente olhar pessoas ou certos objetos; formas extremas das peculiaridades visuais'),
+        carsItem('Resposta auditiva',
+          'Adequada à idade: a audição é usada junto com os outros sentidos',
+          'Levemente anormal: falta de resposta ou resposta levemente exagerada a certos sons; às vezes atrasada; distrai-se com sons externos',
+          'Moderadamente anormal: respostas variáveis; frequentemente ignora o som nas primeiras vezes; assusta-se ou cobre os ouvidos com sons do cotidiano',
+          'Gravemente anormal: reação exagerada e/ou desprezo aos sons em grau extremamente significativo, qualquer que seja o som'),
+        carsItem('Resposta e uso do paladar, olfato e tato',
+          'Normal: explora objetos novos tocando e olhando; reage à dor leve com desconforto, sem exagero',
+          'Levemente anormal: insiste em pôr objetos na boca; cheira ou prova objetos não comestíveis; ignora ou reage exageradamente a dor leve',
+          'Moderadamente anormal: preocupação moderada em tocar, cheirar ou provar objetos ou pessoas; reação muito exagerada ou ausente à dor',
+          'Gravemente anormal: preocupação intensa em cheirar, provar ou sentir objetos, pela sensação; ignora totalmente a dor ou reage de forma extrema'),
+        carsItem('Medo ou nervosismo',
+          'Normal: comportamento adequado à situação e à idade',
+          'Levemente anormal: ocasionalmente medo ou nervosismo excessivo ou insuficiente para a situação',
+          'Moderadamente anormal: bastante mais ou bastante menos medo do que seria típico mesmo para uma criança mais nova',
+          'Gravemente anormal: medos persistem apesar da experiência repetida com situações inofensivas; muito difícil acalmá-la; ou não percebe riscos que outras crianças evitam'),
+        carsItem('Comunicação verbal',
+          'Normal para a idade e a situação',
+          'Levemente anormal: atraso global da fala; fala em geral com significado, mas pode haver ecolalia, inversão pronominal ou palavras peculiares',
+          'Moderadamente anormal: fala pode estar ausente; quando presente, mistura fala significativa com jargão, ecolalia, inversão pronominal ou interesse excessivo por um tema',
+          'Gravemente anormal: sem fala com significado; gritos, sons estranhos ou semelhantes a animais, ruídos complexos parecidos com fala, ou uso bizarro e persistente de palavras'),
+        carsItem('Comunicação não verbal',
+          'Normal para a idade e a situação',
+          'Levemente anormal: uso imaturo; aponta vagamente ou estica-se para pegar o que quer, onde outras crianças apontariam ou gesticulariam',
+          'Moderadamente anormal: em geral incapaz de expressar necessidades de forma não verbal e de entender a comunicação não verbal dos outros',
+          'Gravemente anormal: apenas gestos bizarros, sem significado aparente; não entende gestos ou expressões faciais dos outros'),
+        carsItem('Nível de atividade',
+          'Normal para a idade e as circunstâncias',
+          'Levemente anormal: um pouco irrequieta ou um pouco lenta; interfere pouco no desempenho',
+          'Moderadamente anormal: muito ativa e difícil de conter, ou muito letárgica, precisando de muito estímulo para se mover',
+          'Gravemente anormal: extremos de atividade ou inatividade, podendo alternar de um extremo ao outro'),
+        carsItem('Nível e consistência da resposta intelectual',
+          'Inteligência normal e razoavelmente consistente nas várias áreas',
+          'Levemente anormal: não tão inteligente quanto crianças típicas da mesma idade; habilidades razoavelmente uniformes',
+          'Moderadamente anormal: em geral abaixo do esperado, mas pode funcionar próximo do normal em uma ou mais áreas',
+          'Gravemente anormal: em geral abaixo do esperado, mas pode funcionar até melhor que crianças típicas em uma ou mais áreas'),
+        carsItem('Impressões gerais',
+          'Sem autismo: nenhum dos sintomas característicos',
+          'Autismo leve: poucos sintomas ou grau leve',
+          'Autismo moderado: muitos sintomas ou grau moderado',
+          'Autismo grave: inúmeros sintomas ou grau extremo'),
+      ],
+    }],
+    isHighlighted: (k, v) => v >= 3,
+    score(a) {
+      const total = sum(a, range(1, 15));
+      const t = String(total).replace('.', ',');
+      let cls;
+      if (total < 30) cls = 'Sem autismo';
+      else if (total < 37) cls = 'Autismo leve a moderado';
+      else cls = 'Autismo grave';
+      return {
+        headline: `${t} — ${cls}`,
+        level: total >= 37 ? 4 : total >= 30 ? 3 : 0,
+        lines: [`Pontuação total: ${t} (15–60)`],
+        alerts: [],
+        legend: '15–29,5 sem autismo · 30–36,5 autismo leve a moderado · 37–60 autismo grave.',
+      };
+    },
+  };
+
   // ---------------------------------------------------------------- utilidades
   function range(a, b) {
     const out = [];
@@ -1815,10 +2071,10 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs'];
+  const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
-  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs'];
-  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs };
+  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs', 'cars'];
+  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
 
   function itemsText(scale) {
     return scale.itemsText || `${countItems(scale)} itens`;
