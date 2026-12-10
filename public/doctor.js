@@ -90,6 +90,56 @@
   });
 
   // ------------------------------------------------------------ nova aplicação
+  // ------------------------------------------------------------ grupos de escalas por área
+  const SELF_GROUPS = [
+    ['Humor e ansiedade', ['phq9', 'gad7', 'mdq', 'hcl32']],
+    ['Sono', ['psqi', 'epworth']],
+    ['TDAH', ['asrs18']],
+    ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
+    ['TOC', ['toclista', 'ybocs']],
+    ['Infância e adolescência', ['snap4', 'mchat']],
+  ];
+  const CLIN_GROUPS = [
+    ['Gravidade global', ['cgi']],
+    ['Humor', ['hamd', 'madrs', 'ymrs']],
+    ['Ansiedade', ['hama']],
+    ['Psicose', ['bprs']],
+    ['TOC', ['ybocsc']],
+    ['Risco de suicídio', ['cssrs']],
+    ['Infância e adolescência', ['cars']],
+  ];
+  function renderGroupedPicker(container, order, groups) {
+    if (container.childElementCount) return;
+    const used = new Set(groups.flatMap(([, ids]) => ids));
+    const all = [...groups, ['Outras', order.filter((id) => !used.has(id))]];
+    all.forEach(([title, ids]) => {
+      const list = ids.filter((id) => order.includes(id));
+      if (!list.length) return;
+      container.append(el('div', { class: 'pick-group' },
+        el('div', { class: 'pick-group-title', text: title }),
+        el('div', { class: 'scale-picker' }, list.map((id) => {
+          const s = SCALES[id];
+          return el('label', { class: 'pick' },
+            el('input', { type: 'checkbox', value: id }),
+            el('strong', { text: s.short }),
+            el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` }));
+        }))));
+    });
+  }
+
+  // aviso "nada fica salvo": recolhe depois de lido
+  const NOTICE_KEY = 'avisoLido';
+  try { if (localStorage.getItem(NOTICE_KEY)) $('saveNotice').classList.add('compact'); } catch {}
+  $('noticeOk').addEventListener('click', () => {
+    $('saveNotice').classList.add('compact');
+    try { localStorage.setItem(NOTICE_KEY, '1'); } catch {}
+  });
+
+  // nome do médico/clínica (não é dado do paciente: fica guardado neste navegador)
+  const FROM_KEY = 'nomeMedico';
+  try { $('fromName').value = localStorage.getItem(FROM_KEY) || ''; } catch {}
+  $('fromName').addEventListener('input', () => { try { localStorage.setItem(FROM_KEY, $('fromName').value.trim()); } catch {} });
+
   // ------------------------------------------------------------ tela inicial (autorrelato × médico)
   function showMode(mode) {
     $('homeView').classList.toggle('hidden', mode !== 'home');
@@ -111,16 +161,7 @@
   let clinDraft = null; // { label, scales, answers, forms }
 
   function renderClinPicker() {
-    const picker = $('clinPicker');
-    if (picker.childElementCount) return;
-    CLIN_ORDER.forEach((id) => {
-      const s = SCALES[id];
-      picker.append(el('label', { class: 'pick' },
-        el('input', { type: 'checkbox', value: id }),
-        el('strong', { text: s.short }),
-        el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` })
-      ));
-    });
+    renderGroupedPicker($('clinPicker'), CLIN_ORDER, CLIN_GROUPS);
   }
 
   $('clinStartBtn').addEventListener('click', () => {
@@ -133,7 +174,7 @@
     const nodes = scales.map((sid) => {
       const scale = SCALES[sid];
       const a = (clinDraft.answers[sid] = {});
-      const form = window.ScaleForm.create(scale, a);
+      const form = window.ScaleForm.create(scale, a, updateClinBar, { rating: true });
       clinDraft.forms.push(form);
       return el('div', { class: 'card clin-scale' },
         el('h2', { text: scale.name }),
@@ -144,6 +185,11 @@
     $('clinForm').replaceChildren(
       el('div', { class: 'btn-row list-head' },
         el('h2', { class: 'm0', text: 'Preenchimento' + (clinDraft.label ? ' — ' + clinDraft.label : '') })),
+      el('div', { class: 'clin-bar', id: 'clinBar' },
+        el('div', { class: 'totals', id: 'clinTotals' }),
+        el('div', { class: 'btn-row m0' },
+          el('span', { class: 'hint', text: 'Dica: clique num item e digite a nota no teclado' }),
+          el('button', { class: 'btn primary sm', type: 'button', onclick: () => finishClin() }, 'Calcular resultado'))),
       ...nodes,
       el('div', { class: 'btn-row' },
         el('button', { class: 'btn primary', type: 'button', id: 'clinDoneBtn', onclick: finishClin }, 'Calcular resultado'),
@@ -151,9 +197,27 @@
         el('span', { class: 'small', id: 'clinFormMsg', role: 'alert' }))
     );
     clinDraft.forms.forEach((f) => f.refresh());
+    updateClinBar();
     $('clinCard').classList.add('hidden');
     $('clinForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+
+  /** Total parcial de cada escala enquanto o médico preenche. */
+  function updateClinBar() {
+    const d = clinDraft;
+    const box = $('clinTotals');
+    if (!d || !box) return;
+    box.replaceChildren(...d.scales.map((sid) => {
+      const scale = SCALES[sid];
+      const a = d.answers[sid];
+      let total = 0;
+      forEachItem(scale, (item) => { if (isVisible(item, a)) total++; });
+      const left = window.Escalas.missing(scale, a).length;
+      const head = scale.score(a).headline;
+      const txt = !left ? head : left === total ? `0/${total}` : `parcial ${head.split(' — ')[0]} · ${total - left}/${total}`;
+      return el('span', null, el('b', { text: scale.short + ': ' }), txt);
+    }));
+  }
 
   function finishClin() {
     const d = clinDraft;
@@ -184,16 +248,7 @@
 
   // ------------------------------------------------------------ autorrelato
   function renderPicker() {
-    const picker = $('picker');
-    if (picker.childElementCount) return;
-    ORDER.forEach((id) => {
-      const s = SCALES[id];
-      picker.append(el('label', { class: 'pick' },
-        el('input', { type: 'checkbox', value: id }),
-        el('strong', { text: s.short }),
-        el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` })
-      ));
-    });
+    renderGroupedPicker($('picker'), ORDER, SELF_GROUPS);
   }
 
   $('createBtn').addEventListener('click', async () => {
@@ -208,8 +263,9 @@
     $('createBtn').disabled = true;
     try {
       const key = await window.E2E.newKey();
-      const { id, expiresAt } = await api('/api/doctor/links', { method: 'POST', body: { scales, id: await window.E2E.deriveId(key) } });
-      const a = { id, key, short: true, scales, label: $('label').value.trim(), createdAt: Date.now(), expiresAt, status: 'pending', result: null };
+      const from = $('fromName').value.trim();
+      const { id, expiresAt } = await api('/api/doctor/links', { method: 'POST', body: { scales, from, id: await window.E2E.deriveId(key) } });
+      const a = { id, key, short: true, from, scales, label: $('label').value.trim(), createdAt: Date.now(), expiresAt, status: 'pending', result: null };
       apps.unshift(a);
       persist();
       $('label').value = '';
@@ -224,7 +280,7 @@
   });
 
   function whatsappHref(a) {
-    const text = `Olá! Por favor, responda aos questionários neste link antes da nossa consulta:\n${linkFor(a)}`;
+    const text = `Olá! ${a.from ? `Aqui é ${a.from}. ` : ''}Por favor, responda aos questionários neste link antes da nossa consulta:\n${linkFor(a)}`;
     return 'https://wa.me/?text=' + encodeURIComponent(text);
   }
 
@@ -380,7 +436,7 @@
           el('td', { class: 'v', text: answerText })
         ));
       });
-      return el('div', { class: 'result-scale' },
+      return el('div', { class: 'result-scale', id: 'res_' + sid },
         el('div', { class: 'result-head' },
           el('h3', { text: scale.name }),
           el('span', { class: `badge l${sc.level}`, text: sc.headline })
@@ -409,9 +465,23 @@
         )
       ),
       el('div', { class: 'result-meta', text: `${a.kind === 'clin' ? 'Preenchido pelo médico em' : 'Respondido em'} ${new Date(r.submittedAt).toLocaleString('pt-BR')}` }),
+      summaryNode(r),
       scaleNodes
     ));
     view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** Resumo no topo: alertas primeiro e uma linha por escala (clicar leva ao detalhe). */
+  function summaryNode(r) {
+    const ids = r.scales.filter((s) => SCALES[s]);
+    const scores = ids.map((sid) => [sid, SCALES[sid].score(r.answers[sid] || {})]);
+    const alerts = scores.flatMap(([sid, sc]) => sc.alerts.map((t) => `${SCALES[sid].short}: ${t}`));
+    return el('div', { class: 'summary-wrap' },
+      alerts.length ? el('div', { class: 'summary-alerts' }, alerts.map((t) => el('div', { class: 'notice danger', text: '⚠ ' + t }))) : null,
+      ids.length > 1 ? el('div', { class: 'summary' }, scores.map(([sid, sc]) => el('button', {
+        class: 'summary-row', type: 'button',
+        onclick: () => document.getElementById('res_' + sid)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      }, el('span', { class: 'name', text: SCALES[sid].short }), el('span', { class: `badge l${sc.level}`, text: sc.headline })))) : null);
   }
 
   // ------------------------------------------------------------ textos para copiar

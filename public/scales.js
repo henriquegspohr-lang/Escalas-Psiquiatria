@@ -1200,7 +1200,7 @@
           },
           {
             label: 'CGI-I', scored: false, text: 'Melhora global: comparado à condição do paciente no início do tratamento, quanto ele mudou?',
-            options: [{ v: 0, label: 'Não avaliado (primeira avaliação)' }, ...CGI_I.map((t, i) => ({ v: i + 1, label: `${i + 1} — ${t}` }))],
+            options: [{ v: 0, label: '0 — Não avaliado (primeira avaliação)' }, ...CGI_I.map((t, i) => ({ v: i + 1, label: `${i + 1} — ${t}` }))],
           },
         ],
       },

@@ -11,6 +11,7 @@
   let storeKey = '';
 
   let scales = [];
+  let from = ''; // nome do médico/clínica, definido no painel
   let answers = {};
   let step = -1; // -1 = introdução
 
@@ -41,6 +42,11 @@
     }
     if (data.submitted) return showError('Questionários já enviados', 'As respostas deste link já foram enviadas ao seu médico. Obrigado!');
     scales = ORDER.filter((s) => data.scales.includes(s)).map((s) => SCALES[s]);
+    from = typeof data.from === 'string' ? data.from : '';
+    if (from) {
+      document.getElementById('brandName').textContent = from;
+      document.title = `Questionários — ${from}`;
+    }
     try {
       const saved = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
       if (saved) { answers = saved.answers || {}; step = Math.min(saved.step ?? -1, scales.length - 1); }
@@ -61,7 +67,7 @@
     app.replaceChildren(
       el('div', { class: 'card' },
         el('h1', { text: 'Olá!' }),
-        el('p', { text: `Seu médico pediu que você responda ${scales.length === 1 ? 'a um questionário' : `a ${scales.length} questionários`}. Leva cerca de ${minutes} minutos.` }),
+        el('p', { text: `${from || 'Seu médico'} pediu que você responda ${scales.length === 1 ? 'a um questionário' : `a ${scales.length} questionários`}. Leva cerca de ${minutes} minutos.` }),
         el('ul', null, scales.map((s) => el('li', { text: `${s.short} (${itemsText(s)})` }))),
         el('p', { class: 'muted small', text: (scales.every((s) => s.forParents) ? 'Não existem respostas certas ou erradas: responda com sinceridade, pensando em como a criança geralmente se comporta.' : 'Não existem respostas certas ou erradas: responda com sinceridade, pensando em como você tem se sentido.') + ' Suas respostas são enviadas de forma criptografada diretamente ao seu médico e não ficam gravadas neste site.' }),
         el('div', { class: 'btn-row' }, el('button', { class: 'btn primary', onclick: () => { step = 0; save(); render(); } }, 'Começar'))

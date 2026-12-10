@@ -320,7 +320,75 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .mode-card:hover, .mode-card:focus-visible { border-color: var(--accent); transform: translateY(-1px); outline: none; }
 .mode-card strong { font-size: 1.1rem; }
 .mode-card .muted { font-size: 0.92rem; }
-.mode-icon { font-size: 1.8rem; line-height: 1; }
+.mode-icon {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); margin-bottom: 4px;
+}
+.mode-icon svg { width: 24px; height: 24px; }
 #backBar { margin: 0 0 12px; }
 .clin-scale { margin-bottom: 16px; }
 .badge.clin { background: var(--accent-soft); color: var(--accent); }
+
+/* aviso "nada fica salvo": completo até o médico clicar em "Entendi", depois uma linha */
+.save-notice { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.save-notice .short { display: none; }
+.save-notice.compact { padding: 8px 14px; font-size: 0.88rem; }
+.save-notice.compact .long, .save-notice.compact #noticeOk { display: none; }
+.save-notice.compact .short { display: inline; }
+
+.field-row { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+
+/* seleção de escalas agrupada por área */
+.pick-group { margin-bottom: 14px; }
+.pick-group-title {
+  font-size: 0.78rem; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3); margin: 0 0 8px;
+}
+.pick-group .scale-picker { margin-bottom: 0; }
+
+/* resumo no topo dos resultados */
+.summary { border: 1px solid var(--line); border-radius: 10px; margin: 4px 0 18px; overflow: hidden; }
+.summary-row {
+  display: flex; gap: 12px; align-items: center; justify-content: space-between; width: 100%;
+  padding: 10px 14px; border: 0; border-bottom: 1px solid var(--line); background: #fff;
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+}
+.summary-row:last-child { border-bottom: 0; }
+.summary-row:hover { background: var(--accent-soft); }
+.summary-row .name { font-weight: 600; }
+.summary-alerts { margin: 0 0 14px; }
+
+/* escalas do médico: modo rápido */
+.q.rate { padding: 12px 14px; }
+.q.rate:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rate-head { margin-bottom: 8px; }
+.rate-head .q-num { margin-right: 6px; }
+.rate-text { color: var(--ink-2); font-size: 0.92rem; }
+.rate-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.rate-btn { position: relative; }
+.rate-btn input { position: absolute; opacity: 0; pointer-events: none; }
+.rate-btn span {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 40px; padding: 0 10px;
+  border: 1.5px solid var(--line); border-radius: 9px; background: #fff; font-weight: 600; cursor: pointer;
+}
+.rate-btn.wide span { font-weight: 500; }
+.rate-btn:hover span { border-color: var(--accent); }
+.rate-btn input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rate-btn input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rate-desc { margin-top: 8px; font-size: 0.92rem; color: var(--ink); min-height: 1.4em; }
+.rate-desc.none { color: var(--ink-3); }
+.rate-desc.preview { color: var(--ink-2); font-style: italic; }
+.rate-all { margin-top: 6px; font-size: 0.85rem; color: var(--ink-2); }
+.rate-all summary { cursor: pointer; color: var(--ink-3); }
+.rate-all ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* barra fixa com o total parcial */
+.clin-bar {
+  position: sticky; top: 57px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
+  justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); padding: 10px 14px; margin-bottom: 14px;
+}
+.clin-bar .totals { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.92rem; }
+.clin-bar .totals b { font-weight: 650; }
+.clin-bar .hint { font-size: 0.8rem; color: var(--ink-3); }
+@media (max-width: 640px) { .clin-bar { top: 50px; } .clin-bar .hint { display: none; } }

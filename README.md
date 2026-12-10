@@ -135,3 +135,10 @@ public/crypto.js     criptografia AES-GCM no navegador
 public/ui.js, style.css
 test/run.js
 ```
+
+## Recursos de uso no consultório
+
+- **Nome do médico/clínica**: o campo "Seu nome ou da clínica" aparece no topo da tela do paciente e na mensagem de WhatsApp. Fica guardado só no seu navegador.
+- **Escalas agrupadas por área** (humor e ansiedade, sono, TDAH, substâncias, TOC, infância…).
+- **Preenchimento rápido das escalas do médico**: botões de nota com a descrição da âncora; clique num item e digite a nota no teclado para marcar e ir ao próximo. Uma barra fixa no topo mostra o total parcial.
+- **Resumo no topo dos resultados**: alertas primeiro e uma linha por escala (clique para ir ao detalhe).

@@ -11,8 +11,9 @@
    * Monta o formulário de `scale`, gravando as respostas em `a` (objeto da escala).
    * `onChange` é chamado a cada resposta. Devolve { nodes, refresh, check }.
    */
-  function create(scale, a, onChange = () => {}) {
+  function create(scale, a, onChange = () => {}, opts = {}) {
     const nodes = [];
+    const rating = !!opts.rating; // modo rápido do médico: notas em linha + descrição da escolhida
 
     function sectionItems(si) {
       const out = [];
@@ -93,6 +94,63 @@
       return box;
     }
 
+    /** Divide "3 — Descrição" em código ("3") e descrição. */
+    function splitLabel(label) {
+      const m = /^(\d+(?:,\d+)?) — (.+)$/.exec(label);
+      return m ? { code: m[1], desc: m[2] } : { code: label, desc: '' };
+    }
+
+    /** Item no modo rápido do médico: botões com a nota e a descrição só da nota escolhida. */
+    function ratingItem(item, k) {
+      const name = `${scale.id}_${k}`;
+      const opts = optionsFor(scale, item).map((o) => ({ ...o, ...splitLabel(o.label) }));
+      const num = item.label || (typeof k === 'number' ? String(k) : '');
+      const descEl = el('div', { class: 'rate-desc' });
+      const showDesc = (o, preview) => {
+        descEl.classList.toggle('preview', !!preview);
+        if (!o) { descEl.textContent = 'Escolha uma nota'; descEl.classList.add('none'); return; }
+        descEl.classList.remove('none');
+        descEl.textContent = o.desc ? `${o.code} — ${o.desc}` : o.code;
+      };
+      const current = () => opts.find((o) => o.v === a[k]);
+      const choose = (o) => { setAnswer(k, o.v); showDesc(o); };
+      const row = el('div', { class: 'rate-row', role: 'radiogroup', 'aria-label': item.title || item.text },
+        opts.map((o) => el('label', {
+          class: 'rate-btn' + (o.desc ? '' : ' wide'), title: o.desc || o.code,
+          onmouseenter: () => showDesc(o, true), onmouseleave: () => showDesc(current()),
+        },
+          el('input', { type: 'radio', name, value: o.v, checked: a[k] === o.v, onchange: () => choose(o) }),
+          el('span', { text: o.code })
+        )));
+      const box = el('div', { class: 'q rate', id: 'q_' + name, 'data-key': k, tabindex: 0 },
+        el('div', { class: 'rate-head' },
+          num ? el('span', { class: 'q-num', text: num + '.' }) : null,
+          item.title ? el('strong', { text: item.title }) : null,
+          item.title && item.text ? el('span', { class: 'rate-text', text: ' ' + item.text }) : !item.title ? el('span', { text: item.text }) : null),
+        row,
+        opts.some((o) => o.desc) ? descEl : null,
+        opts.some((o) => o.desc) ? el('details', { class: 'rate-all' },
+          el('summary', { text: 'ver todas as descrições' }),
+          el('ul', null, opts.filter((o) => o.desc && o.desc !== 'intermediário').map((o) => el('li', { text: `${o.code} — ${o.desc}` })))) : null);
+      if (item.other) box.append(otherInput(k));
+      showDesc(current());
+      // teclado: digitar a nota (ou a inicial de Sim/Não) marca e passa para o próximo item
+      box.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+        const key = e.key.toLowerCase();
+        const o = opts.find((x) => x.code.toLowerCase() === key) || opts.find((x) => !/^\d/.test(x.code) && x.code.toLowerCase().startsWith(key));
+        if (!o || key.length !== 1) return;
+        e.preventDefault();
+        const input = box.querySelector(`input[value="${o.v}"]`);
+        input.checked = true;
+        choose(o);
+        const all = [...document.querySelectorAll('.q.rate')].filter((n) => !n.classList.contains('hidden') && !n.closest('.hidden'));
+        const next = all[all.indexOf(box) + 1];
+        if (next) { next.focus({ preventScroll: true }); next.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      });
+      return box;
+    }
+
     function compactItem(item, k) {
       const name = `${scale.id}_${k}`;
       const row = el('div', { class: 'qc', id: 'q_' + name, 'data-key': k },
@@ -167,7 +225,7 @@
       const keys = [];
       sectionItems(si).forEach(({ item, k }) => {
         keys.push(k);
-        block.append(compact ? compactItem(item, k) : fullItem(item, k));
+        block.append(rating && !item.type ? ratingItem(item, k) : compact ? compactItem(item, k) : fullItem(item, k));
       });
       if (scale.allowZeroFill) {
         wrap.append(el('div', { class: 'btn-row', style: 'margin:6px 0 0' },

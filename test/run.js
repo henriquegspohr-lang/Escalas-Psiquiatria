@@ -264,8 +264,8 @@ console.log('✓ pontuação');
     await doc.click('#clinStartBtn');
     await doc.click('#clinDoneBtn');
     await doc.waitForSelector('#clinFormMsg:has-text("Faltam 2 itens")');
-    await doc.check('input[name="cgi_1"][value="4"]', { force: true });
-    await doc.check('input[name="cgi_2"][value="2"]', { force: true });
+    await doc.click('label.rate-btn:has(input[name="cgi_1"][value="4"])');
+    await doc.click('label.rate-btn:has(input[name="cgi_2"][value="2"])');
     await doc.screenshot({ path: path.join(shots, 'medico-cgi-form.png'), fullPage: true });
     await doc.click('#clinDoneBtn');
     await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
@@ -288,7 +288,7 @@ console.log('✓ pontuação');
       for (const [item, k] of items) {
         if (!(await doc.isVisible(`#q_${id}_${k}`))) continue;
         const v = id === 'cssrs' ? 0 : E.optionsFor(scale, item)[1].v;
-        await doc.check(`input[name="${id}_${k}"][value="${v}"]`, { force: true });
+        await doc.click(`label.rate-btn:has(input[name="${id}_${k}"][value="${v}"])`);
       }
     }
     await doc.click('#clinDoneBtn');

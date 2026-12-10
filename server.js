@@ -194,7 +194,7 @@ async function handleApi(req, res, pathname) {
     const link = links.get(m[1]);
     if (!link || link.expiresAt < Date.now()) return sendJson(res, 404, { error: 'not_found' });
     if (method === 'GET') {
-      return sendJson(res, 200, { scales: link.scales, submitted: !!link.submittedAt });
+      return sendJson(res, 200, { scales: link.scales, from: link.from || '', submitted: !!link.submittedAt });
     }
     if (method === 'POST') {
       if (link.submittedAt) return sendJson(res, 409, { error: 'already_submitted' });
@@ -231,7 +231,9 @@ async function handleApi(req, res, pathname) {
       id = body.id;
     }
     const now = Date.now();
-    links.set(id, { scales, createdAt: now, expiresAt: now + LINK_TTL_HOURS * 3600e3, payload: null, submittedAt: null });
+    // Nome do médico/clínica exibido ao paciente (opcional, não é dado do paciente).
+    const from = typeof body.from === 'string' ? body.from.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80) : '';
+    links.set(id, { scales, from, createdAt: now, expiresAt: now + LINK_TTL_HOURS * 3600e3, payload: null, submittedAt: null });
     return sendJson(res, 200, { id, expiresAt: now + LINK_TTL_HOURS * 3600e3 });
   }
 

@@ -29,21 +29,26 @@
   </main>
 
   <main class="wrap" id="mainView" hidden>
-    <div class="notice warn no-print">
-      <strong>Nada fica salvo.</strong> Os links e resultados existem só nesta aba do navegador. Ao fechá-la, tudo é apagado —
-      copie para o prontuário o que precisar. Mantenha esta aba aberta até o paciente responder.
+    <div class="notice warn no-print save-notice" id="saveNotice">
+      <div>
+        <strong>Nada fica salvo.</strong>
+        <span class="long">Os links e resultados existem só nesta aba do navegador. Ao fechá-la, tudo é apagado —
+        copie para o prontuário o que precisar. Mantenha esta aba aberta até o paciente responder.</span>
+        <span class="short">Resultados só nesta aba — copie para o prontuário antes de fechar.</span>
+      </div>
+      <button class="btn ghost sm" type="button" id="noticeOk">Entendi</button>
     </div>
 
     <section class="no-print" id="homeView">
       <h1 class="home-title">O que você quer aplicar?</h1>
       <div class="mode-grid">
         <button class="mode-card" type="button" id="goSelf">
-          <span class="mode-icon">📱</span>
+          <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>
           <strong>Escalas de autorrelato</strong>
           <span class="muted">O paciente responde. Você gera um link e envia por WhatsApp; o resultado chega aqui.</span>
         </button>
         <button class="mode-card" type="button" id="goClin">
-          <span class="mode-icon">🩺</span>
+          <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.8h6V4"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/></svg></span>
           <strong>Escalas preenchidas pelo médico</strong>
           <span class="muted">Você mesmo preenche aqui, durante a consulta. Sem link para o paciente.</span>
         </button>
@@ -55,10 +60,16 @@
     <section class="card no-print hidden" id="newCard">
       <h2>Escalas de autorrelato</h2>
       <p class="muted small">O paciente responde pelo celular, em um link que você envia.</p>
-      <label class="field">
-        <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador, não é enviada ao servidor)</span></span>
-        <input type="text" id="label" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
-      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Identificação do paciente <span class="muted small">(opcional — fica só neste navegador)</span></span>
+          <input type="text" id="label" maxlength="80" placeholder="Ex.: iniciais ou nº do prontuário">
+        </label>
+        <label class="field">
+          <span>Seu nome ou da clínica <span class="muted small">(aparece para o paciente)</span></span>
+          <input type="text" id="fromName" maxlength="80" placeholder="Ex.: Dr. Fulano — Psiquiatria">
+        </label>
+      </div>
       <p class="pick-label">Escalas que o paciente deve preencher</p>
       <div class="scale-picker" id="picker"></div>
       <div class="btn-row">
