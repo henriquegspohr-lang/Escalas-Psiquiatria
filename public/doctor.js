@@ -92,18 +92,20 @@
   // ------------------------------------------------------------ nova aplicação
   // ------------------------------------------------------------ grupos de escalas por área
   const SELF_GROUPS = [
-    ['Humor e ansiedade', ['phq9', 'gad7', 'mdq', 'hcl32']],
-    ['Sono', ['epworth']],
+    ['Humor e ansiedade', ['phq9', 'gad7', 'dass21', 'mdq', 'hcl32']],
+    ['Trauma e ansiedade social', ['pcl5', 'minispin']],
+    ['Sono', ['epworth', 'stopbang']],
     ['TDAH', ['asrs18']],
     ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
     ['TOC', ['toclista', 'ocir']],
+    ['Qualidade de vida', ['whoqol']],
     ['Infância e adolescência', ['snap4', 'mchat']],
   ];
   const CLIN_GROUPS = [
     ['Gravidade global', ['cgi']],
     ['Humor', ['hamd', 'madrs', 'ymrs']],
     ['Ansiedade', ['hama']],
-    ['Psicose', ['bprs']],
+    ['Psicose', ['bprs', 'cdss']],
     ['TOC', ['ybocsc']],
     ['Risco de suicídio', ['cssrs']],
   ];

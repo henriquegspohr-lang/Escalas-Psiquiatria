@@ -2071,10 +2071,376 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'gad7', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'snap4', 'mchat'];
+  // ---------------------------------------------------------------- DASS-21 (Lovibond & Lovibond, 1995) — versão brasileira (Vignola & Tucci, 2014)
+  // Texto conforme o formulário "DASS – 21 Versão traduzida e validada para o português do Brasil" (UNIFESP), hospedado no site oficial da DASS (UNSW).
+  const DASS_SUB = [
+    ['Depressão', [3, 5, 10, 13, 16, 17, 21], [10, 14, 21, 28]],
+    ['Ansiedade', [2, 4, 7, 9, 15, 19, 20], [8, 10, 15, 20]],
+    ['Estresse', [1, 6, 8, 11, 12, 14, 18], [15, 19, 26, 34]],
+  ];
+  const DASS_GRAU = ['normal', 'leve', 'moderado', 'grave', 'extremamente grave'];
+  const dass21 = {
+    id: 'dass21',
+    name: 'DASS-21 — Escala de Depressão, Ansiedade e Estresse',
+    short: 'DASS-21',
+    topic: 'Depressão, ansiedade e estresse',
+    minutes: 5,
+    instructions: 'Por favor, leia cuidadosamente cada uma das afirmações abaixo e circule o número apropriado 0,1,2 ou 3 que indique o quanto ela se aplicou a você durante a última semana, conforme a indicação a seguir:',
+    options: [
+      { v: 0, label: '0 Não se aplicou de maneira alguma' },
+      { v: 1, label: '1 Aplicou-se em algum grau, ou por pouco de tempo' },
+      { v: 2, label: '2 Aplicou-se em um grau considerável, ou por uma boa parte do tempo' },
+      { v: 3, label: '3 Aplicou-se muito, ou na maioria do tempo' },
+    ],
+    sections: [
+      {
+        items: [
+          'Achei difícil me acalmar',
+          'Senti minha boca seca',
+          'Não consegui vivenciar nenhum sentimento positivo',
+          'Tive dificuldade em respirar em alguns momentos (ex. respiração ofegante, falta de ar, sem ter feito nenhum esforço físico)',
+          'Achei difícil ter iniciativa para fazer as coisas',
+          'Tive a tendência de reagir de forma exagerada às situações',
+          'Senti tremores (ex. nas mãos)',
+          'Senti que estava sempre nervoso',
+          'Preocupei-me com situações em que eu pudesse entrar em pânico e parecesse ridículo (a)',
+          'Senti que não tinha nada a desejar',
+          'Senti-me agitado',
+          'Achei difícil relaxar',
+          'Senti-me depressivo (a) e sem ânimo',
+          'Fui intolerante com as coisas que me impediam de continuar o que eu estava fazendo',
+          'Senti que ia entrar em pânico',
+          'Não consegui me entusiasmar com nada',
+          'Senti que não tinha valor como pessoa',
+          'Senti que estava um pouco emotivo/sensível demais',
+          'Sabia que meu coração estava alterado mesmo não tendo feito nenhum esforço físico (ex. aumento da frequência cardíaca, disritmia cardíaca)',
+          'Senti medo sem motivo',
+          'Senti que a vida não tinha sentido',
+        ].map((t) => ({ text: t })),
+      },
+    ],
+    score(a) {
+      const res = DASS_SUB.map(([nome, its, cortes]) => {
+        const bruto = sum(a, its);
+        const x2 = bruto * 2;
+        const g = cortes.filter((c) => x2 >= c).length;
+        return { nome, bruto, x2, g };
+      });
+      const maxG = Math.max(...res.map((r) => r.g));
+      return {
+        headline: res.map((r) => `${r.nome} ${r.x2} (${DASS_GRAU[r.g]})`).join(' · '),
+        level: maxG >= 3 ? 4 : maxG === 2 ? 3 : maxG === 1 ? 2 : 0,
+        lines: res.map((r) => `${r.nome}: soma ${r.bruto} / 21 → ×2 = ${r.x2} / 42 — ${DASS_GRAU[r.g]}`),
+        alerts: [],
+        legend: 'Cada subescala tem 7 itens (soma 0–21); multiplica-se por 2 para usar as faixas do manual (Lovibond & Lovibond, 1995). Depressão (itens 3, 5, 10, 13, 16, 17, 21): 0–9 normal · 10–13 leve · 14–20 moderado · 21–27 grave · ≥ 28 extremamente grave. Ansiedade (2, 4, 7, 9, 15, 19, 20): 0–7 · 8–9 · 10–14 · 15–19 · ≥ 20. Estresse (1, 6, 8, 11, 12, 14, 18): 0–14 · 15–18 · 19–25 · 26–33 · ≥ 34. A validação brasileira (Vignola & Tucci, 2014) confirmou a estrutura de três fatores, mas não definiu pontos de corte próprios; as faixas são as do manual original.',
+      };
+    },
+    source: 'Lovibond SH, Lovibond PF. Manual for the Depression Anxiety Stress Scales. Sydney: Psychology Foundation; 1995. Versão brasileira: Vignola RCB, Tucci AM. J Affect Disord 2014;155:104-9. Texto conforme o formulário da UNIFESP disponível no site oficial da DASS (UNSW). Direitos autorais: a DASS é de domínio público (site oficial da escala).',
+  };
+
+  // ---------------------------------------------------------------- PCL-5 (Weathers et al., 2013) — versão brasileira (Osório et al., 2017)
+  // Texto conforme o Anexo 1 ("Lista de verificação do TEPT para o DSM-5", versão autorizada, junho 2016) de Osório FL et al., Arch Clin Psychiatry 2017;44(1):10-9.
+  const PCL5_CLUST = [['B (intrusão)', range(1, 5), 1], ['C (evitação)', range(6, 7), 1], ['D (cognição e humor)', range(8, 14), 2], ['E (excitação e reatividade)', range(15, 20), 2]];
+  const pcl5 = {
+    id: 'pcl5',
+    name: 'PCL-5 — Lista de verificação do TEPT para o DSM-5',
+    short: 'PCL-5',
+    topic: 'Trauma (TEPT)',
+    minutes: 7,
+    instructions: 'Abaixo há uma lista de problemas que as pessoas às vezes apresentam em resposta a uma experiência muito estressante. Por favor, leia cuidadosamente cada problema e então circule um dos números à direita para indicar o quanto você tem sido incomodado por este problema no último mês.',
+    options: [
+      { v: 0, label: 'De modo nenhum' },
+      { v: 1, label: 'Um pouco' },
+      { v: 2, label: 'Moderadamente' },
+      { v: 3, label: 'Muito' },
+      { v: 4, label: 'Extremamente' },
+    ],
+    sections: [{
+      prompt: 'No último mês, quanto você foi incomodado por:',
+      items: [
+        'Lembranças indesejáveis, perturbadoras e repetitivas da experiência estressante?',
+        'Sonhos perturbadores e repetitivos com a experiência estressante?',
+        'De repente, sentindo ou agindo como se a experiência estressante estivesse, de fato, acontecendo de novo (como se você estivesse revivendo-a, de verdade, lá no passado)?',
+        'Sentir-se muito chateado quando algo lembra você da experiência estressante?',
+        'Ter reações físicas intensas quando algo lembra você da experiência estressante (por exemplo, coração apertado, dificuldades para respirar, suor excessivo)?',
+        'Evitar lembranças, pensamentos, ou sentimentos relacionados à experiência estressante?',
+        'Evitar lembranças externas da experiência estressante (por exemplo, pessoas, lugares, conversas, atividades, objetos ou situações)?',
+        'Não conseguir se lembrar de partes importantes da experiência estressante?',
+        'Ter crenças negativas intensas sobre você, outras pessoas ou o mundo (por exemplo, ter pensamentos tais como: “Eu sou ruim”, “existe algo seriamente errado comigo”, “ninguém é confiável”, “o mundo todo é perigoso”)?',
+        'Culpar a si mesmo ou aos outros pela experiência estressante ou pelo que aconteceu depois dela?',
+        'Ter sentimentos negativos intensos como medo, pavor, raiva, culpa ou vergonha?',
+        'Perder o interesse em atividades que você costumava apreciar?',
+        'Sentir-se distante ou isolado das outras pessoas?',
+        'Dificuldades para vivenciar sentimentos positivos (por exemplo, ser incapaz de sentir felicidade ou sentimentos amorosos por pessoas próximas a você)?',
+        'Comportamento irritado, explosões de raiva ou agir agressivamente?',
+        'Correr muitos riscos ou fazer coisas que podem lhe causar algum mal?',
+        'Ficar “super” alerta, vigilante ou de sobreaviso?',
+        'Sentir-se apreensivo ou assustado facilmente?',
+        'Ter dificuldades para se concentrar?',
+        'Problemas para adormecer ou continuar dormindo?',
+      ].map((t) => ({ text: t })),
+    }],
+    score(a) {
+      const total = sum(a, range(1, 20));
+      const cl = PCL5_CLUST.map(([nome, its, min]) => {
+        const n = its.filter((i) => (Number(a[i]) || 0) >= 2).length;
+        return { nome, soma: sum(a, its), n, ok: n >= min, min, max: its.length * 4 };
+      });
+      const dsm = cl.every((c) => c.ok);
+      const acima = total >= 33;
+      return {
+        headline: `${total} — ${acima ? 'Acima do corte original (≥ 33)' : 'Abaixo do corte original (< 33)'}`,
+        level: acima ? 3 : total >= 31 ? 2 : 0,
+        lines: [
+          ...cl.map((c) => `Critério ${c.nome}: soma ${c.soma} / ${c.max} · ${c.n} item(ns) ≥ 2 (mínimo DSM-5: ${c.min})`),
+          `Padrão de sintomas do DSM-5 (itens ≥ 2 em B ≥ 1, C ≥ 1, D ≥ 2, E ≥ 2): ${dsm ? 'preenchido' : 'não preenchido'}`,
+        ],
+        alerts: [],
+        legend: 'Total 0–80. Ponto de corte: 31–33 sugerido pelo National Center for PTSD para a versão original (Bovin et al., 2016); aqui usa-se ≥ 33. Não usamos um ponto de corte brasileiro, porque não obtivemos o texto do estudo nacional para conferir. A PCL-5 pressupõe um evento traumático (Critério A) e não substitui a entrevista diagnóstica.',
+      };
+    },
+    source: 'Weathers FW, Litz BT, Keane TM, Palmieri PA, Marx BP, Schnurr PP. The PTSD Checklist for DSM-5 (PCL-5). National Center for PTSD; 2013. Versão brasileira autorizada (junho 2016): Osório FL, Chagas MNH, Souza NM, Santos RG, Silva TDA, Sanches RF, Crippa JAS. Arch Clin Psychiatry 2017;44(1):10-9 (Anexo 1).',
+  };
+
+  // ---------------------------------------------------------------- Mini-SPIN (Connor et al., 2001) — versão brasileira (D'El Rey, Lacava & Cardoso, 2007)
+  // Texto conforme o Anexo de D'El Rey GJF, Lacava JPL, Cardoso R. Rev Psiq Clín 2007;34(6):266-9.
+  const minispin = {
+    id: 'minispin',
+    name: 'Mini-SPIN — Mini-Inventário de Fobia Social',
+    short: 'Mini-SPIN',
+    topic: 'Ansiedade social',
+    minutes: 1,
+    instructions: 'Por favor, indique quanto os seguintes problemas incomodaram você durante a última semana.\n\nMarque somente um item para cada problema e verifique se respondeu a todos os itens',
+    options: [
+      { v: 0, label: 'Nada (0)' },
+      { v: 1, label: 'Um pouco (1)' },
+      { v: 2, label: 'Moderadamente (2)' },
+      { v: 3, label: 'Bastante (3)' },
+      { v: 4, label: 'Extremamente (4)' },
+    ],
+    sections: [{
+      items: [
+        'Evito fazer coisas ou falar com certas pessoas por medo de ficar envergonhado.',
+        'Evito atividades nas quais sou o centro das atenções.',
+        'Ficar envergonhado ou parecer bobo são meus maiores temores.',
+      ].map((t) => ({ text: t })),
+    }],
+    score(a) {
+      const total = sum(a, [1, 2, 3]);
+      return {
+        headline: `${total} — ${total >= 6 ? 'Positivo (≥ 6): investigar fobia social' : 'Negativo (< 6)'}`,
+        level: total >= 6 ? 3 : 0,
+        lines: [],
+        alerts: [],
+        legend: 'Total 0–12. "Escores de 6 pontos ou mais indicam que o clínico deve investigar com futuras questões a presença de fobia social generalizada" (D\'El Rey et al., 2007, a partir de Connor et al., 2001). Instrumento de rastreio, não de diagnóstico. No Brasil, o estudo avaliou apenas a consistência interna (alfa 0,81 em 206 universitários); o ponto de corte é o da versão original.',
+      };
+    },
+    source: 'Connor KM, Kobak KA, Churchill LE, Katzelnick D, Davidson JRT. Depress Anxiety 2001;14:137-40. Versão em português: D\'El Rey GJF, Lacava JPL, Cardoso R. Consistência interna da versão em português do Mini-Inventário de Fobia Social (Mini-SPIN). Rev Psiq Clín 2007;34(6):266-9 (Anexo).',
+  };
+
+  // ---------------------------------------------------------------- STOP-Bang — versão oficial em português do Brasil (STOP-BANG (BR-por) 12MAY2015 FINAL)
+  // Texto conforme o "Questionário STOP-Bang atualizado" disponível em www.stopbang.ca.
+  const stopbang = {
+    id: 'stopbang',
+    name: 'STOP-Bang — Questionário de risco de apneia obstrutiva do sono',
+    short: 'STOP-Bang',
+    topic: 'Sono (apneia)',
+    minutes: 2,
+    instructions: 'Questionário STOP-Bang atualizado',
+    options: SIM_NAO,
+    sections: [{
+      items: [
+        { title: 'Roncos?', text: 'Você ronca alto (alto o suficiente que pode ser ouvido através de portas fechadas ou seu companheiro cutuca você à noite para parar de roncar)?' },
+        { title: 'Cansado?', text: 'Você frequentemente se sente cansado, exausto ou sonolento durante o dia (como, por exemplo, adormecer enquanto dirige)?' },
+        { title: 'Observou?', text: 'Alguém observou que você para de respirar ou engasga/fica ofegante durante o seu sono?' },
+        { title: 'Pressão?', text: 'Você tem ou está sendo tratado para pressão sanguínea alta?' },
+        { text: 'Índice de massa corporal maior que 35 kg/m2?' },
+        { text: 'Idade acima de 50 anos?' },
+        { title: 'O pescoço é grosso? (Medida em volta do pomo de Adão)', text: 'Para homens, o colarinho da sua camisa é de 43 cm ou mais? Para mulheres, o colarinho da sua camisa é de 41 cm ou mais?' },
+        { text: 'Sexo = Masculino?' },
+      ],
+    }],
+    score(a) {
+      const total = sum(a, range(1, 8));
+      const stop = sum(a, [1, 2, 3, 4]);
+      const alto = total >= 5 || (stop >= 2 && (a[8] === 1 || a[5] === 1 || a[7] === 1));
+      const faixa = alto ? 'Risco alto de AOS' : total >= 3 ? 'Risco intermediário de AOS' : 'Baixo risco de AOS';
+      return {
+        headline: `${total} — ${faixa}`,
+        level: alto ? 3 : total >= 3 ? 2 : 0,
+        lines: [`Perguntas iniciais (STOP) com "Sim": ${stop} / 4`],
+        alerts: [],
+        legend: 'Critérios de pontuação (para a população geral): Baixo risco de AOS (apneia obstrutiva do sono): Sim para 0 a 2 perguntas. Risco intermediário de AOS: Sim para 3 a 4 perguntas. Risco alto de AOS: Sim para 5 a 8 perguntas, ou Sim para 2 ou mais das 4 perguntas iniciais + sexo masculino, ou Sim para 2 ou mais das 4 perguntas iniciais + IMC > 35 kg/m², ou Sim para 2 ou mais das 4 perguntas iniciais + circunferência do pescoço (43 cm em homens, 41 cm em mulheres). Validação brasileira (Duarte et al., J Bras Pneumol 2017): com ≥ 3, sensibilidade de 83,5% e especificidade de 45,5% para AOS de qualquer gravidade.',
+      };
+    },
+    source: 'Modificado de Chung F et al. Anesthesiology 2008;108:812-21; Chung F et al. Br J Anaesth 2012;108:768-75; Chung F et al. J Clin Sleep Med 2014. Versão oficial STOP-BANG (BR-por) 12MAY2015 FINAL (www.stopbang.ca). Validação brasileira: Duarte RLM et al. J Bras Pneumol 2017;43(6):456-63.',
+  };
+
+  // ---------------------------------------------------------------- WHOQOL-BREF — versão em português (Fleck et al., 2000)
+  // Texto conforme o formulário "WHOQOL - ABREVIADO Versão em Português" (Grupo WHOQOL no Brasil, UFRGS).
+  const WQ_QV = ['muito ruim', 'ruim', 'nem ruim nem boa', 'boa', 'muito boa'];
+  const WQ_QV_M = ['muito ruim', 'ruim', 'nem ruim nem bom', 'bom', 'muito bom'];
+  const WQ_SAT = ['muito insatisfeito', 'insatisfeito', 'nem satisfeito nem insatisfeito', 'satisfeito', 'muito satisfeito'];
+  const WQ_INT = ['nada', 'muito pouco', 'mais ou menos', 'bastante', 'extremamente'];
+  const WQ_CAP = ['nada', 'muito pouco', 'médio', 'muito', 'completamente'];
+  const WQ_FREQ = ['nunca', 'algumas vezes', 'freqüentemente', 'muito freqüentemente', 'sempre'];
+  const wqOpts = (labels) => labels.map((l, i) => ({ v: i + 1, label: `${i + 1} ${l}` }));
+  const wq = (labels, texts) => texts.map((t) => ({ text: t, options: wqOpts(labels) }));
+  const WQ_DOM = [
+    ['Físico', [3, 4, 10, 15, 16, 17, 18]],
+    ['Psicológico', [5, 6, 7, 11, 19, 26]],
+    ['Relações sociais', [20, 21, 22]],
+    ['Meio ambiente', [8, 9, 12, 13, 14, 23, 24, 25]],
+  ];
+  const whoqol = {
+    id: 'whoqol',
+    name: 'WHOQOL-BREF — Instrumento abreviado de avaliação de qualidade de vida da OMS',
+    short: 'WHOQOL-BREF',
+    topic: 'Qualidade de vida',
+    minutes: 10,
+    instructions: 'Este questionário é sobre como você se sente a respeito de sua qualidade de vida, saúde e outras áreas de sua vida. Por favor, responda a todas as questões. Se você não tem certeza sobre que resposta dar em uma questão, por favor, escolha entre as alternativas a que lhe parece mais apropriada. Esta, muitas vezes, poderá ser sua primeira escolha.\n\nPor favor, tenha em mente seus valores, aspirações, prazeres e preocupações. Nós estamos perguntando o que você acha de sua vida, tomando como referência as duas últimas semanas.',
+    sections: [
+      { prompt: 'Por favor, leia cada questão, veja o que você acha e circule no número e lhe parece a melhor resposta.', items: [
+        ...wq(WQ_QV, ['Como você avaliaria sua qualidade de vida?']),
+        ...wq(WQ_SAT, ['Quão satisfeito(a) você está com a sua saúde?']),
+      ] },
+      { prompt: 'As questões seguintes são sobre o quanto você tem sentido algumas coisas nas últimas duas semanas.', items: wq(WQ_INT, [
+        'Em que medida você acha que sua dor (física) impede você de fazer o que você precisa?',
+        'O quanto você precisa de algum tratamento médico para levar sua vida diária?',
+        'O quanto você aproveita a vida?',
+        'Em que medida você acha que a sua vida tem sentido?',
+        'O quanto você consegue se concentrar?',
+        'O quanto você se sente em segurança em sua vida diária?',
+        'Quão saudável é o seu ambiente físico (clima, barulho, poluição, atrativos)?',
+      ]) },
+      { prompt: 'As questões seguintes perguntam sobre quão completamente você tem sentido ou é capaz de fazer certas coisas nestas últimas duas semanas.', items: wq(WQ_CAP, [
+        'Você tem energia suficiente para seu dia-a-dia?',
+        'Você é capaz de aceitar sua aparência física?',
+        'Você tem dinheiro suficiente para satisfazer suas necessidades?',
+        'Quão disponíveis para você estão as informações que precisa no seu dia-a-dia?',
+        'Em que medida você tem oportunidades de atividade de lazer?',
+      ]) },
+      { prompt: 'As questões seguintes perguntam sobre quão bem ou satisfeito você se sentiu a respeito de vários aspectos de sua vida nas últimas duas semanas.', items: [
+        ...wq(WQ_QV_M, ['Quão bem você é capaz de se locomover?']),
+        ...wq(WQ_SAT, [
+          'Quão satisfeito(a) você está com o seu sono?',
+          'Quão satisfeito(a) você está com sua capacidade de desempenhar as atividades do seu dia-a-dia?',
+          'Quão satisfeito(a) você está com sua capacidade para o trabalho?',
+          'Quão satisfeito(a) você está consigo mesmo?',
+          'Quão satisfeito(a) você está com suas relações pessoais (amigos, parentes, conhecidos, colegas)?',
+          'Quão satisfeito(a) você está com sua vida sexual?',
+          'Quão satisfeito(a) você está com o apoio que você recebe de seus amigos?',
+          'Quão satisfeito(a) você está com as condições do local onde mora?',
+          'Quão satisfeito(a) você está com o seu acesso aos serviços de saúde?',
+          'Quão satisfeito(a) você está com o seu meio de transporte?',
+        ]),
+      ] },
+      { prompt: 'As questões seguintes referem-se a com que freqüência você sentiu ou experimentou certas coisas nas últimas duas semanas.', items: wq(WQ_FREQ, [
+        'Com que freqüência você tem sentimentos negativos tais como mau humor, desespero, ansiedade, depressão?',
+      ]) },
+    ],
+    score(a) {
+      const val = (i) => { const x = Number(a[i]) || 0; return [3, 4, 26].includes(i) ? 6 - x : x; };
+      const doms = WQ_DOM.map(([nome, its]) => {
+        const m4 = (its.reduce((s, i) => s + val(i), 0) / its.length) * 4;
+        return { nome, m4, c100: Math.round((m4 - 4) * (100 / 16)) };
+      });
+      const f1 = Number(a[1]) || 0;
+      const f2 = Number(a[2]) || 0;
+      return {
+        headline: doms.map((d) => `${d.nome} ${d.c100}`).join(' · ') + ' (0–100)',
+        level: 0,
+        lines: [
+          ...doms.map((d) => `Domínio ${d.nome}: ${d.m4.toFixed(1).replace('.', ',')} (escala 4–20) → ${d.c100} (escala 0–100)`),
+          `Questão 1 (qualidade de vida geral): ${f1} — ${WQ_QV[f1 - 1] || '—'}`,
+          `Questão 2 (satisfação com a saúde): ${f2} — ${WQ_SAT[f2 - 1] || '—'}`,
+        ],
+        alerts: [],
+        legend: 'Cálculo segundo a sintaxe oficial do WHOQOL-bref. As questões 3, 4 e 26 são invertidas (1=5 … 5=1). Cada domínio é a média dos seus itens × 4 (escala 4–20), convertida para 0–100 por (escore − 4) × 100/16. Domínios: Físico (3, 4, 10, 15, 16, 17, 18); Psicológico (5, 6, 7, 11, 19, 26); Relações sociais (20, 21, 22); Meio ambiente (8, 9, 12, 13, 14, 23, 24, 25). Quanto maior, melhor a qualidade de vida. O instrumento não tem pontos de corte; serve para descrever e acompanhar o paciente ao longo do tempo.',
+      };
+    },
+    source: 'The WHOQOL Group. Psychol Med 1998;28:551-8. Versão em português: Fleck MPA, Louzada S, Xavier M, Chachamovich E, Vieira G, Santos L, Pinzon V. Rev Saúde Pública 2000;34(2):178-83. Formulário e sintaxe do Grupo WHOQOL no Brasil (UFRGS).',
+  };
+
+  // ---------------------------------------------------------------- Escala Calgary de Depressão para Esquizofrenia (ECDE / CDSS) — versão em português (Bressan et al., 1998)
+  // Texto conforme "The Scale - Portuguese" (Apêndice I), página oficial da CDSS (University of Calgary), tradução do Dr. Rodrigo Affonseca Bressan.
+  const cdssItem = (title, text, a1, a2, a3, g = ['a', 'a', 'a'], a0) => ({
+    title, text,
+    options: [
+      { v: 0, label: a0 ? `0 — Ausente: ${a0}` : '0 — Ausente' },
+      { v: 1, label: `1 — Leve: ${a1}` },
+      { v: 2, label: `2 — Moderad${g[1]}: ${a2}` },
+      { v: 3, label: `3 — Sever${g[2]}: ${a3}` },
+    ],
+  });
+  const cdss = {
+    id: 'cdss',
+    rater: 'clinician',
+    name: 'ECDE — Escala Calgary de Depressão para Esquizofrenia (CDSS)',
+    short: 'Calgary (ECDE)',
+    topic: 'Depressão na esquizofrenia',
+    minutes: 15,
+    instructions: 'Entrevistador: Faça a primeira pergunta como está escrita. Use as frases que seguem e os qualificadores a seu critério.\n\nO período examinado se refere as duas últimas semanas a não ser que esteja estipulado.\n\nOBS: o último item, # 9, é baseado nas observações da totalidade da entrevista.',
+    sections: [{
+      items: [
+        cdssItem('Depressão', 'Como você descreveria o seu humor nas últimas duas semanas: Você tem estado razoavelmente alegre, ou tem se sentido muito deprimido ou desanimado recentemente? Nas últimas duas semanas com que freqüência você tem se sentido (palavras utilizadas pelo entrevistado)? Todos os dias? O dia inteiro?',
+          'Expressa alguma tristeza ou desânimo ao responder.',
+          'Humor deprimido evidente, persistindo até metade do período das duas últimas semanas : presente diariamente.',
+          'Humor marcadamente deprimido, diariamente, por mais da metade do período. Interfere no funcionamento motor e social habitual.'),
+        cdssItem('Desesperança', 'Como você vê o seu próprio futuro? Você vê algum futuro? - ou a vida lhe parece sem esperanças? Você desistiu ou ainda sente alguma motivação para continuar tentando?',
+          'Nas últimas duas semanas teve em alguns momentos desesperança, mas ainda tem algum grau de esperança no futuro.',
+          'Desesperança moderada e persistente nas duas últimas semanas. Pode ser convencido a admitir a possibilidade das coisas ficarem melhores.',
+          'Desesperança persistente e angustiante.'),
+        cdssItem('Auto-depreciação', 'Qual é a sua opinião a respeito de si mesmo em comparação com as outras pessoas? Você se sente melhor, não tão bom ou igual à maioria das pessoas? Você se sente inferior ou sem valor?',
+          'Algum sentimento de inferioridade está presente, mas não se sente sem valor.',
+          'Sente-se sem valor, mas o sintoma encontra-se presente por menos de 50% do tempo.',
+          'Sujeito se considera completamente sem valor por mais de 50% do tempo. Pode ser convencido a admitir o contrário.', ['o', 'o', 'o']),
+        cdssItem('Idéias de referência de culpabilidade', 'Você tem a sensação de que está sendo responsabilizado ou mesmo acusado injustamente de alguma coisa? Do que? (não inclua acusações e culpa justificáveis. Exclua delírio de culpa.).',
+          'Sujeito se sente culpado, mas não acusado, por menos de 50% do tempo.',
+          'Sentimento persistente de ser culpado, e/ou ocasionalmente sentimento e ser acusado.',
+          'Sentimento persistente de ser acusado. Quando confrontado, admite que não é exatamente assim.', ['o', 'o', 'o']),
+        cdssItem('Culpa patológica', 'Você costuma se auto-acusar por pequenas coisas que você fez no passado? Você acha que você merece ficar tão preocupado com estas coisas?',
+          'Sujeito se sente excessivamente culpado por causa de pequenas faltas, mas por menos de 50% do tempo.',
+          'Sujeito geralmente (mais de 50% do tempo) sente-se culpado por ações cujo significado ele exagera.',
+          'Sujeito se sente acusado por tudo que saiu errado, mesmo que não tenha sido por falta sua.', ['o', 'o', 'o']),
+        cdssItem('Depressão matutina', 'Quando você se sentiu deprimido nas duas últimas semanas, você notou em que período do dia você se sente mais deprimido?',
+          'Depressão presente mas sem variação diurna.',
+          'Espontanamente menciona que a depressão é pior no período matutino.',
+          'Depressão marcadamente pior no período matutino com prejuízo do desempenho, que melhora ao longo da tarde.', ['a', 'a', 'a'], 'Sem depressão.'),
+        cdssItem('Despertar precoce', 'Você acorda pela manhã mais cedo do que é o habitual para você? Quantas vezes por semana isto acontece?',
+          'Ocasionalmente acorda (até duas vezes por semana) uma hora ou mais antes do horário habitual de despertar, ou horário que toca o despertador.',
+          'Freqüentemente acorda cedo ( até 5 vezes por semana ) uma hora ou mais antes do horário habitual de despertar, ou horário que toca o despertador.',
+          'Diariamente acorda 1 hora ou mais antes do horário habitual.', ['o', 'o', 'o'], 'Sem despertar precoce.'),
+        cdssItem('Suicídio', 'Você já sentiu que não valia mais a pena viver? Alguma vez você teve vontade de acabar com tudo? O que você pensou que poderia fazer? Você chegou realmente a tentar?',
+          'Pensamentos freqüentes de estar melhor morto, ou ocasionalmente pensa em suicídio.',
+          'Deliberadamente cogitou suicídio e formulou um plano, mas não chegou a tentá-lo.',
+          'Tentativa de suicídio destinada a resultar em morte ( isto é: morte evitada por descoberta acidental ou o sujeito utilizou um método ineficiente ).', ['o', 'o', 'o']),
+        cdssItem('Depressão observada', 'Baseado na observação do entrevistador durante toda a entrevista. A pergunta "Você tem vontade de chorar" feita em momentos oportunos da entrevista pode dar informações úteis para esta observação.',
+          'Sujeito aparenta tristeza e expressão de alguém que está num velório até mesmo durante alguns momentos da entrevista, envolvendo-se de forma neutra na discussão.',
+          'Sujeito aparenta tristeza e expressão de alguém que está num velório durante a entrevista, com a voz monótona e desanimada e está choroso ou chora em alguns momentos.',
+          'Sujeito fica em silêncio nos momentos estressantes, freqüentemente suspira profundamente e chora abertamente, ou está persistentemente num estado miserável e o examinador tem certeza deste fato.'),
+      ],
+    }],
+    score(a) {
+      const total = sum(a, range(1, 9));
+      const acima = total > 6;
+      const alerts = [];
+      if ((Number(a[8]) || 0) >= 1) alerts.push(`Item 8 (Suicídio) = ${a[8]}: avaliar risco de suicídio.`);
+      return {
+        headline: `${total} — ${acima ? 'Acima do corte (> 6): sugere episódio depressivo' : 'Abaixo do corte (≤ 6)'}`,
+        level: acima ? 3 : 0,
+        lines: [],
+        alerts,
+        legend: 'Total 0–27 (9 itens de 0 a 3). Ponto de corte > 6 para identificar episódio depressivo, segundo os autores da escala (Addington et al., 1996). A ECDE foi desenhada para separar depressão de sintomas negativos e extrapiramidais na esquizofrenia.',
+      };
+    },
+    source: 'Addington D, Addington J, Schissel B. Schizophr Res 1990;3:247-51; Addington D, Addington J, Atkinson M. Schizophr Res 1996;19:205-12. Versão em português: Bressan RA, Chaves AC, Shirakawa I, Mari JJ. Schizophr Res 1998;32:41-9. Texto conforme a página oficial da CDSS (University of Calgary), tradução do Dr. Rodrigo Affonseca Bressan.',
+  };
+
+  const ORDER = ['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
-  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs'];
-  const SCALES = { phq9, gad7, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
+  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'cdss', 'ybocsc', 'cssrs'];
+  const SCALES = { phq9, gad7, dass21, pcl5, minispin, epworth, stopbang, whoqol, cdss, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
 
   // Avisos de direitos autorais exibidos junto à fonte de cada escala.
   const COPYRIGHT = {
@@ -2091,6 +2457,11 @@
     ybocsc: '© Wayne K. Goodman / OCD Scales, Inc.',
     snap4: 'Swanson JM, Nolan W, Pelham WE (domínio público).',
     cssrs: '© 2008 The Research Foundation for Mental Hygiene, Inc.',
+    pcl5: 'National Center for PTSD (EUA), domínio público. Versão brasileira autorizada: Osório FL et al.',
+    minispin: 'Copyright Jonathan Davidson, 2007.',
+    stopbang: 'Propriedade da University Health Network. Para obter mais informações: www.stopbang.ca',
+    whoqol: '© Organização Mundial da Saúde. Versão em português: Grupo WHOQOL no Brasil (UFRGS).',
+    cdss: '© Dr. Donald Addington (University of Calgary).',
   };
   Object.keys(COPYRIGHT).forEach((id) => { SCALES[id].source = `${SCALES[id].source} Direitos autorais: ${COPYRIGHT[id]}`; });
 

@@ -3,9 +3,9 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
+**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, DASS-21, PCL-5, Mini-SPIN, Epworth, STOP-Bang, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R, WHOQOL-BREF e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
-**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (base de partida/triagem).
+**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Calgary (ECDE), Y-BOCS (entrevistador), C-SSRS (base de partida/triagem).
 
 Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e aviso de privacidade: página `/termos`.
 
@@ -102,8 +102,12 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 |---|---|
 | PHQ-9 | Soma dos itens 1–9 (0–27): 0–4 mínimos · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · 20–27 graves (Kroenke 2001). Validação brasileira: corte ≥ 9 (Santos 2013). Alerta se o item 9 > 0. |
 | GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave; corte ≥ 10 (Spitzer 2006). |
+| DASS-21 (Vignola 2014) | Subescalas de 7 itens (0–21) × 2, faixas de Lovibond 1995 (sem corte brasileiro). Depressão 0–9 · 10–13 · 14–20 · 21–27 · ≥ 28; Ansiedade 0–7 · 8–9 · 10–14 · 15–19 · ≥ 20; Estresse 0–14 · 15–18 · 19–25 · 26–33 · ≥ 34. |
+| PCL-5 (Osório 2017) | Soma 0–80; corte ≥ 33 (versão original; sem corte brasileiro conferido). Mostra os critérios B–E do DSM-5 (itens ≥ 2). |
+| Mini-SPIN (D'El Rey 2007) | Soma 0–12; ≥ 6 = investigar fobia social (Connor 2001). |
 | ASRS-18 (Mattos 2006) | Parte A = desatenção (A1–A9), Parte B = hiperatividade-impulsividade (B1–B9). Positivo a partir de "Algumas vezes" em A3, A4, A5, A9, B2, B7, B9; nos demais, a partir de "Frequentemente". ≥ 6 positivos em um domínio = diagnóstico possível. Rastreio de 6 itens (A4, A5, A6, A9, B1, B5): ≥ 4 = suspeito. |
 | Epworth (ESS-BR) | Soma de 8 itens (0–24): > 10 sugere sonolência diurna excessiva (Bertolazi 2009); gradação de Johns 11–12 leve · 13–15 moderada · 16–24 grave. |
+| STOP-Bang (versão BR oficial) | Conta os "sim" (0–8): 0–2 baixo · 3–4 intermediário · 5–8 alto; ou alto com ≥ 2 dos 4 iniciais + sexo masculino, IMC > 35 ou pescoço grosso. |
 | MDQ | Conta os "sim" da questão 1 (0–13). Corte brasileiro ≥ 8 (Castelo 2010). Mostra também o critério original (≥ 7 + mesmo período + problema moderado/grave). |
 | HCL-32 (VB) | Conta os "sim" (0–32). Corte brasileiro ≥ 18 (Soares 2010). |
 | AUDIT | Soma (0–40): 0–7 · 8–15 · 16–19 · ≥ 20 (zonas da OMS). Pulos do formulário: itens pulados valem 0. |
@@ -112,6 +116,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | Lista TOC (Cordioli) | Instrumento clínico sem validação psicométrica; qualitativa, sem ponto de corte. |
 | OCI-R (Souza 2008/2011) | Soma 0–72 e 6 subescalas (0–12). Corte do original ≥ 21 (Foa 2002); sem corte brasileiro. |
 | Y-BOCS (entrevistador; Asbahr 1996) | Obsessões (1–5) + compulsões (6–10), 0–40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
+| WHOQOL-BREF (Fleck 2000) | Sintaxe oficial: questões 3, 4 e 26 invertidas; 4 domínios (média × 4 → 4–20 → 0–100). Sem ponto de corte. |
 | SNAP-IV | ≥ 6 itens "bastante/demais" em desatenção (1–9) ou hiperatividade/impulsividade (10–18). |
 | M-CHAT-R (tradução oficial brasileira) | 0–2 baixo risco · 3–7 risco médio (consulta de seguimento) · 8–20 risco elevado. |
 | CGI | CGI-S 1–7; CGI-I 1–7 (Guy 1976). |
@@ -120,6 +125,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | HAM-A | Soma 0–56: 0–7 mínima · 8–14 leve · 15–23 moderada · ≥ 24 grave (Matza 2010). |
 | YMRS (Vilela 2005) | Soma 0–58 — na versão brasileira o item 9 vai de 0 a 6 (no original, 0 a 8); item "não avaliado" não soma. Correspondência aproximada com a CGI (Samara 2023): 6 · 12 · 20 · 30 · 40 · 52. |
 | BPRS-A | 18 itens 0–6 (0–108); correspondência aproximada com a CGI (Leucht 2005). |
+| Calgary (ECDE; Bressan 1998) | 9 itens 0–3 (0–27); > 6 sugere episódio depressivo (Addington 1996). Alerta se o item 8 > 0. |
 | C-SSRS | Gravidade da ideação (1–5), intensidade (0–25), comportamentos e letalidade; risco sugerido pelo algoritmo de triagem. |
 
 Cada escala mostra a referência da versão brasileira abaixo do formulário e no resultado.

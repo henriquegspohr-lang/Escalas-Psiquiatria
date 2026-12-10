@@ -37,6 +37,31 @@ for (let i = 1; i <= 9; i++) zeros[i] = 0;
 assert.deepStrictEqual(E.missing(E.SCALES.phq9, zeros), ['dif']);
 assert.deepStrictEqual(E.missing(E.SCALES.phq9, { ...zeros, dif: 0 }), []);
 assert.ok(!E.SCALES.psqi && !E.ORDER.includes('psqi'));
+
+// --- novas escalas (revisão 7)
+[['dass21', 21], ['pcl5', 20], ['minispin', 3], ['stopbang', 8], ['whoqol', 26], ['cdss', 9]].forEach(([id, n]) => assert.strictEqual(E.countItems(E.SCALES[id]), n, id));
+assert.match(E.SCALES.dass21.score(fill(E.SCALES.dass21, 1)).headline, /^Depressão 14 \(moderado\) · Ansiedade 14 \(moderado\) · Estresse 14 \(normal\)/);
+assert.match(E.SCALES.dass21.score(fill(E.SCALES.dass21, 3)).headline, /Depressão 42 \(extremamente grave\)/);
+assert.match(E.SCALES.pcl5.score(fill(E.SCALES.pcl5, 2)).headline, /^40 — Acima do corte original/);
+assert.match(E.SCALES.pcl5.score(fill(E.SCALES.pcl5, 1)).headline, /^20 — Abaixo do corte/);
+assert.match(E.SCALES.pcl5.score(fill(E.SCALES.pcl5, 2)).lines[4], /preenchido$/);
+assert.match(E.SCALES.pcl5.score(fill(E.SCALES.pcl5, 1)).lines[4], /não preenchido$/);
+assert.match(E.SCALES.minispin.score({ 1: 2, 2: 2, 3: 2 }).headline, /^6 — Positivo/);
+assert.match(E.SCALES.minispin.score({ 1: 2, 2: 2, 3: 1 }).headline, /^5 — Negativo/);
+const sb = (ys) => { const a = {}; for (let i = 1; i <= 8; i++) a[i] = ys.includes(i) ? 1 : 0; return a; };
+assert.match(E.SCALES.stopbang.score(sb([1, 6])).headline, /^2 — Baixo risco/);
+assert.match(E.SCALES.stopbang.score(sb([1, 5, 6])).headline, /^3 — Risco intermediário/);
+assert.match(E.SCALES.stopbang.score(sb([1, 2, 8])).headline, /^3 — Risco alto/);
+assert.match(E.SCALES.stopbang.score(sb([1, 2, 7])).headline, /^3 — Risco alto/);
+assert.match(E.SCALES.stopbang.score(sb([1, 5, 6, 7, 8])).headline, /^5 — Risco alto/);
+const wq5 = {}; for (let i = 1; i <= 26; i++) wq5[i] = 5;
+assert.match(E.SCALES.whoqol.score(wq5).headline, /^Físico 71 · Psicológico 83 · Relações sociais 100 · Meio ambiente 100/);
+const wq3 = {}; for (let i = 1; i <= 26; i++) wq3[i] = 3;
+assert.match(E.SCALES.whoqol.score(wq3).headline, /^Físico 50 · Psicológico 50 · Relações sociais 50 · Meio ambiente 50/);
+assert.match(E.SCALES.cdss.score(fill(E.SCALES.cdss, 1)).headline, /^9 — Acima do corte/);
+assert.match(E.SCALES.cdss.score({ 1: 2, 2: 2, 3: 2 }).headline, /^6 — Abaixo do corte/);
+assert.strictEqual(E.SCALES.cdss.score({ 8: 1 }).alerts.length, 1);
+assert.ok(E.CLIN_ORDER.includes('cdss') && !E.ORDER.includes('cdss'));
 // Epworth
 assert.match(E.SCALES.epworth.score(fill(E.SCALES.epworth, 2)).headline, /^16 — Sonolência diurna excessiva grave/);
 assert.match(E.SCALES.epworth.score({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 0, 7: 0, 8: 0 }).headline, /^10 — Dentro da faixa normal/);
