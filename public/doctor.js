@@ -93,7 +93,7 @@
   // ------------------------------------------------------------ grupos de escalas por área
   const SELF_GROUPS = [
     ['Humor e ansiedade', ['phq9', 'gad7', 'mdq', 'hcl32']],
-    ['Sono', ['psqi', 'epworth']],
+    ['Sono', ['epworth']],
     ['TDAH', ['asrs18']],
     ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
     ['TOC', ['toclista', 'ocir']],
@@ -398,7 +398,6 @@
   // ------------------------------------------------------------ resultados
   function highlight(scale, item, k, v) {
     if (item.type || item.scored === false || typeof v !== 'number') return false;
-    if (scale.id === 'psqi') return v >= 2;
     if (typeof k !== 'number') return false;
     if (scale.isHighlighted) return scale.isHighlighted(k, v);
     if (scale.id === 'phq9' && k === 9) return v > 0;
@@ -497,7 +496,6 @@
   const pick = (lines, re) => lines.map((l) => re.exec(l)).filter(Boolean);
   const BRIEF = {
     phq9: (sc) => pick(sc.lines, /^Dificuldade funcional: (.+)/).map((m) => `dificuldade funcional: ${m[1].toLowerCase()}`)[0],
-    psqi: (sc) => { const c = pick(sc.lines, /^C\d [^:]+: (\d)/).map((m) => m[1]); return c.length ? `componentes C1–C7: ${c.join(' · ')}` : ''; },
     asrs18: (sc) => pick(sc.lines, /^(Desatenção|Hiperatividade\/impulsividade) \([^)]*\): (\d+ de \d+)/).map((m) => `${m[1].split('/')[0].toLowerCase()} ${m[2].replace(' de ', '/')}`).join(' · '),
     ybocsc: (sc) => pick(sc.lines, /^(Obsessões|Compulsões): (\d+)/).map((m) => `${m[1].toLowerCase()} ${m[2]}`).join(' · '),
     assist: (sc) => (sc.lines.length > 1 ? sc.lines.join(' · ') : ''),
@@ -528,7 +526,6 @@
     const o = optionsFor(scale, item);
     return o.length === 2 && o.some((x) => x.label === 'Sim') && o.some((x) => x.label === 'Não');
   };
-  const PSQI_NAMES = { q1: 'Deita', q2: 'Latência', q3: 'Levanta', q4: 'Sono', q10: 'Parceiro' };
 
   function itemLines(scale, ans) {
     const sid = scale.id;
@@ -584,7 +581,7 @@
       }
       if (other.length) {
         out.push(other.map((e) => {
-          const name = e.item.key === 'dif' ? 'Dificuldade' : sid === 'psqi' && PSQI_NAMES[e.k] ? PSQI_NAMES[e.k] : `${e.code}`;
+          const name = e.item.key === 'dif' ? 'Dificuldade' : `${e.code}`;
           return `${name}: ${cut(e.lbl, 45)}`;
         }).join(' · '));
       }
