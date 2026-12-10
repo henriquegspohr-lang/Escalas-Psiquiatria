@@ -1759,46 +1759,206 @@
 
   // ---------------------------------------------------------------- C-SSRS — versão de triagem (Posner et al., Columbia)
   const SIM_NAO_C = [{ v: 1, label: 'Sim' }, { v: 0, label: 'Não' }];
+  // ---------------------------------------------------------------- C-SSRS — Base de partida/Versão de triagem (Posner et al.; tradução oficial Brasil/Português, Mapi 2013)
+  const cs = (key, label, title, text, options, extra) => Object.assign({ key, label, title, text, options }, extra || {});
+  const vida = (a, k) => a[k + 'v'] === 1;
+  const rec = (a, k) => a[k + 'r'] === 1;
+  const ideaV = (a) => vida(a, 'i1') || vida(a, 'i2');
+  const ideaR = (a) => rec(a, 'i1') || rec(a, 'i2');
+  const CS_IDEACAO = [
+    ['i1', '1', 'Desejo de estar morto/a', 'Você desejou estar morto/a ou desejou poder dormir e nunca mais acordar?',
+      'O/A paciente confirma ter pensamentos sobre o desejo de estar morto/a ou de não mais viver ou desejar dormir e nunca mais acordar.'],
+    ['i2', '2', 'Pensamentos suicidas ativos não específicos', 'Você já pensou realmente em se matar?',
+      'Pensamentos suicidas não específicos de querer pôr fim à vida / cometer suicídio (p. ex., “Eu pensei em me matar”) sem ideia sobre como se matar / métodos associados, intenções ou planos durante o período de avaliação.'],
+    ['i3', '3', 'Ideação suicida ativa com algum método (sem plano) sem intenção de agir', 'Você tem pensado em como poderia fazer isso?',
+      'O/A paciente confirma pensamentos de suicídio e já pensou em pelo menos um método durante o período de avaliação. Isto difere de um plano específico com elaboração de detalhes de hora, lugar ou método (p. ex., pensou no método de se matar, porém sem um plano específico). Inclui pessoas que diriam: “Eu pensei em tomar uma overdose de remédio, mas nunca fiz um plano específico de quando, onde ou como eu a realizaria… e eu nunca levaria isso adiante”.'],
+    ['i4', '4', 'Ideação suicida ativa com alguma intenção de agir, sem plano específico', 'Você teve esses pensamentos e teve alguma intenção de colocá-los em prática?',
+      'Pensamentos suicidas ativos de se matar e o/a paciente relata ter alguma intenção de pôr esses pensamentos em prática, ao invés de “Eu tenho os pensamentos, mas eu, com certeza, não os levarei adiante”.'],
+    ['i5', '5', 'Ideação suicida ativa com plano específico e intenção', 'Você já começou a elaborar ou já elaborou os detalhes de como se matar? Você pretende executar esse plano?',
+      'Pensamentos sobre se matar com detalhes do plano, totalmente ou parcialmente elaborados, e o/a paciente tem alguma intenção de executá-lo.'],
+  ];
+  const CS_INTENS = [
+    ['fq', 'Frequência', 'Quantas vezes você teve esses pensamentos?', [
+      [1, 'Menos de uma vez por semana'], [2, 'Uma vez por semana'], [3, '2–5 vezes por semana'], [4, 'Todos os dias ou quase todos os dias'], [5, 'Muitas vezes por dia']]],
+    ['du', 'Duração', 'Quando você tem esses pensamentos, quanto tempo eles duram?', [
+      [1, 'Passageiros — alguns segundos ou minutos'], [2, 'Menos de 1 hora / algum tempo'], [3, '1–4 horas / muito tempo'], [4, '4–8 horas / a maior parte do dia'], [5, 'Mais de 8 horas / persistentes ou contínuos']]],
+    ['ct', 'Controlabilidade', 'Você pôde / pode parar de pensar em se matar ou de querer morrer se você quisesse / quiser?', [
+      [1, 'É capaz de controlar os pensamentos facilmente'], [2, 'Pode controlar os pensamentos com pouca dificuldade'], [3, 'Pode controlar os pensamentos com alguma dificuldade'],
+      [4, 'Pode controlar os pensamentos com muita dificuldade'], [5, 'É incapaz de controlar os pensamentos'], [0, 'Não tenta controlar os pensamentos']]],
+    ['dt', 'Razões para não cometer suicídio', 'Há coisas — algo ou alguém (p. ex., família, religião, dor da morte) — que o/a impediram de querer morrer ou de colocar em ação sua ideia de cometer suicídio?', [
+      [1, 'Essas razões, com certeza, o/a impediram de cometer suicídio'], [2, 'Essas razões, provavelmente, o/a impediram'], [3, 'Não tem certeza de que essas razões o/a impediram'],
+      [4, 'Essas razões, provavelmente, não o/a impediram'], [5, 'Essas razões, com certeza, não o/a impediram'], [0, 'Não se aplica ao seu caso']]],
+    ['rz', 'Razões para ideação', 'Que tipos de razão você teve para pensar em querer morrer ou se matar? Foi para acabar com o sofrimento ou pôr fim à maneira como você estava se sentindo (em outras palavras, você não conseguia continuar a viver com esse sofrimento ou como você estava se sentindo) ou foi para chamar a atenção, se vingar ou provocar a reação de outras pessoas? Ou ambos?', [
+      [1, 'Com certeza para chamar a atenção, se vingar ou provocar a reação de outras pessoas'], [2, 'Sobretudo para chamar a atenção, se vingar ou provocar a reação de outras pessoas'],
+      [3, 'Tanto para chamar a atenção, se vingar ou provocar a reação de outras pessoas como para acabar com o sofrimento'],
+      [4, 'Sobretudo para acabar com o sofrimento (não conseguia continuar a viver com esse sofrimento ou como estava se sentindo)'],
+      [5, 'Com certeza para acabar com o sofrimento (não conseguia continuar a viver com esse sofrimento ou como estava se sentindo)'], [0, 'Não se aplica ao seu caso']]],
+  ];
+  const CS_COMPORT = [
+    ['te', 'Tentativa efetiva', 'Você cometeu uma tentativa de suicídio? Você fez alguma coisa para se ferir? Você fez alguma coisa perigosa que poderia ter matado você? O que você fez? Você ___ como uma maneira de pôr fim à sua vida? Você queria morrer (nem que fosse só um pouquinho) quando você ___? Você estava tentando pôr um fim à sua vida quando você ___? Ou você pensou que era possível ter morrido com ___?',
+      'Um ato potencialmente autolesivo cometido com ao menos algum desejo de morrer, como resultado da ação. O comportamento foi, em parte, pensado como um método para se matar. A intenção não precisa ser de 100%. Se existe qualquer intenção / desejo de morrer associado ao ato, este pode ser considerado como uma tentativa de suicídio efetiva. Não é necessário haver qualquer lesão ou ferimento, apenas um potencial para lesionar ou ferir. Inferindo intenção: mesmo que a pessoa negue a intenção / o desejo de morrer, esta deve ser inferida clinicamente a partir do comportamento ou das circunstâncias (p. ex., tiro na cabeça, pular da janela de um andar alto), ou se a pessoa pensa que o que fez poderia ser letal.', true],
+    ['na', 'Comportamento autolesivo não suicida', 'Ou você fez isso unicamente por outras razões / sem QUALQUER intenção de se matar (como para aliviar o estresse, sentir-se melhor, ganhar simpatia ou para fazer qualquer outra coisa acontecer)?',
+      'O/A paciente se engajou em um comportamento autolesivo não suicida?', false],
+    ['ti', 'Tentativa interrompida', 'Houve alguma vez em que começou a fazer alguma coisa para pôr fim à sua vida, mas alguém ou alguma coisa o/a impediu antes que você realmente fizesse algo?',
+      'Quando a pessoa é impedida (por uma circunstância externa) de iniciar o ato potencialmente autolesivo (se não fosse por isso, uma tentativa efetiva teria ocorrido). Overdose: tem pílulas na mão, mas é impedida de ingeri-las (uma vez ingerida qualquer quantidade, é tentativa). Tiro: a arma é retirada ou ela é impedida de puxar o gatilho. Pular: é agarrada e retirada da beirada. Enforcamento: tem um laço em torno do pescoço, mas é impedida de começar.', true],
+    ['ta', 'Tentativa abortada', 'Houve alguma vez em que você começou a fazer alguma coisa para tentar pôr fim à sua vida, mas você mesmo/a parou antes de efetuar a ação?',
+      'Quando a pessoa começa a dar os primeiros passos em direção a uma tentativa de suicídio, mas para antes de realmente se engajar em qualquer comportamento autodestrutivo. Os exemplos são parecidos com os de tentativas interrompidas, exceto pelo fato de a pessoa parar sozinha.', true],
+    ['ap', 'Atos ou comportamentos preparatórios', 'Você deu algum passo em direção a cometer uma tentativa de suicídio ou a preparar-se para se matar (tal como reunir pílulas, adquirir uma arma, dar pertences de valor ou escrever um bilhete suicida)?',
+      'Atos ou preparação tendo em vista uma tentativa de suicídio iminente. Pode incluir qualquer coisa além de uma verbalização ou pensamento, como planejar um método específico (p. ex., comprar pílulas, adquirir uma arma) ou preparar-se para a morte por suicídio (p. ex., desfazer-se de coisas, escrever um bilhete suicida).', false],
+  ];
+  const LET_EF = [
+    [0, 'Ausência de danos físicos ou danos físicos muito leves (escoriações superficiais)'],
+    [1, 'Danos físicos leves (p. ex., letargia da fala, queimaduras de primeiro grau, sangramentos leves, entorses)'],
+    [2, 'Danos físicos moderados; necessidade de cuidados médicos (p. ex., consciente, porém sonolento/a, um tanto responsivo/a, queimaduras de segundo grau, sangramento de vasos importantes)'],
+    [3, 'Danos físicos relativamente graves; necessidade de hospitalização e provavelmente de cuidados intensivos (p. ex., coma com reflexos intactos, queimaduras de terceiro grau em menos de 20% do corpo, perda excessiva de sangue, porém recuperável, fraturas extensas)'],
+    [4, 'Danos físicos graves; necessidade de hospitalização com cuidados intensivos (p. ex., coma sem reflexos, queimaduras de terceiro grau em mais de 20% do corpo, perda excessiva de sangue com sinais vitais instáveis, dano maior a regiões vitais)'],
+    [5, 'Morte'],
+  ];
+  const LET_POT = [
+    [0, 'Comportamento sem probabilidade de acarretar lesão'],
+    [1, 'Comportamento com probabilidade de acarretar lesão, mas não de causar morte'],
+    [2, 'Comportamento com probabilidade de acarretar morte apesar da existência de assistência médica'],
+  ];
+  const optsOf = (pairs) => pairs.map(([v, t]) => ({ v, label: `${v} — ${t}` }));
+  const nTent = (key, title, showIf) => ({ key, label: '', type: 'number', min: 0, max: 999, unit: 'tentativas', text: title, showIf });
+
+  const cssrsItems = () => {
+    const ide = [];
+    CS_IDEACAO.forEach(([k, n, title, q, def]) => {
+      const showV = n <= '2' ? undefined : (a) => vida(a, 'i2');
+      ide.push(cs(k + 'v', n, `${title} — durante a vida`, q, SIM_NAO_C, { guideTitle: 'Definição', guide: [def], showIf: showV }));
+      ide.push(cs(k + 'r', '', `${title} — últimos meses`, 'E no período recente (últimos meses definidos acima)?', SIM_NAO_C,
+        { showIf: (a) => vida(a, k) && (n <= '2' || rec(a, 'i2')) }));
+    });
+    const int = [];
+    CS_INTENS.forEach(([k, title, q, pairs]) => {
+      int.push(cs(k + 'v', '', `${title} — durante a vida (momento de maior tendência suicida)`, q, optsOf(pairs), { showIf: ideaV }));
+      int.push(cs(k + 'r', '', `${title} — últimos meses`, 'Considerando a ideação mais intensa no período recente.', optsOf(pairs), { showIf: ideaR }));
+    });
+    const comp = [];
+    CS_COMPORT.forEach(([k, title, q, def, count]) => {
+      comp.push(cs(k + 'v', '', `${title} — durante a vida`, q, SIM_NAO_C, { guideTitle: 'Definição', guide: [def] }));
+      if (count) comp.push(nTent(k + 'vn', `Nº total de ${title.toLowerCase().replace('tentativa', 'tentativas').replace('efetiva', 'efetivas').replace('interrompida', 'interrompidas').replace('abortada', 'abortadas')} durante a vida`, (a) => vida(a, k)));
+      comp.push(cs(k + 'r', '', `${title} — últimos anos`, 'E no período recente (últimos anos definidos acima)?', SIM_NAO_C, { showIf: (a) => vida(a, k) }));
+      if (count) comp.push(nTent(k + 'rn', `Nº de ${title.toLowerCase().replace('tentativa', 'tentativas').replace('efetiva', 'efetivas').replace('interrompida', 'interrompidas').replace('abortada', 'abortadas')} no período recente`, (a) => rec(a, k)));
+    });
+    const let_ = [];
+    [['lr', 'tentativa mais recente'], ['ll', 'tentativa mais letal'], ['lf', 'tentativa inicial/primeira']].forEach(([k, t]) => {
+      let_.push(cs(k, '', `Letalidade efetiva / danos físicos — ${t}`, '', optsOf(LET_EF), { showIf: (a) => vida(a, 'te') }));
+      let_.push(cs(k + 'p', '', `Letalidade potencial — ${t}`, 'Letalidade provável da tentativa efetiva mesmo sem dano físico (p. ex., colocou a arma na boca e puxou o gatilho, mas a arma não disparou; deitou no trilho com o trem se aproximando, mas saiu antes).', optsOf(LET_POT),
+        { showIf: (a) => vida(a, 'te') && a[k] === 0 }));
+    });
+    return [
+      { title: 'Períodos de avaliação', items: [
+        { key: 'pm', label: '', type: 'number', min: 1, max: 600, unit: 'meses', text: 'Ideação suicida: avaliar “durante a vida” e nos últimos ___ meses (ex.: 1).' },
+        { key: 'pa', label: '', type: 'number', min: 1, max: 100, unit: 'anos', text: 'Comportamento suicida: avaliar “durante a vida” e nos últimos ___ anos (ex.: 1).' },
+      ] },
+      { title: 'Ideação suicida', prompt: 'Faça as perguntas 1 e 2. Se as respostas para ambas forem negativas, passe para a seção “Comportamento suicida”. Se a resposta para a pergunta 2 for “sim”, faça as perguntas 3, 4 e 5. Se a resposta para a pergunta 1 e/ou 2 for “sim”, preencha a seção “Intensidade da ideação”.', items: ide },
+      { title: 'Intensidade da ideação', prompt: 'Avaliar considerando o tipo de ideação mais intenso (itens 1 a 5, sendo 1 o menos intenso e 5 o mais intenso). Pergunte sobre o momento em que ele/ela estava se sentindo com maior tendência suicida.', items: int },
+      { title: 'Comportamento suicida', prompt: 'É necessário perguntar sobre todos os tipos de comportamento suicida. Marque todos os itens que se aplicam, caso sejam eventos distintos.', items: comp },
+      { title: 'Letalidade (somente para tentativas efetivas)', items: let_ },
+    ];
+  };
+  const IDEA_NOMES = ['', 'desejo de estar morto/a', 'pensamentos suicidas ativos não específicos', 'ideação com método, sem intenção', 'ideação com intenção, sem plano', 'ideação com plano e intenção'];
   const cssrs = {
     id: 'cssrs',
     rater: 'clinician',
-    name: 'C-SSRS — Escala Columbia de Avaliação da Gravidade do Risco de Suicídio (triagem)',
+    name: 'C-SSRS — Escala de Avaliação do Risco de Suicídio de Columbia (base de partida/triagem)',
     short: 'C-SSRS',
     topic: 'Risco de suicídio',
-    minutes: 5,
-    itemsText: '6 perguntas',
-    instructions: 'Pergunte ao paciente sobre o último mês (perguntas 1 a 5) e sobre toda a vida (pergunta 6). As perguntas 3 a 5 só são feitas se a resposta à 2 for "Sim".',
-    sections: [{
-      items: [
-        { key: 'c1', label: '1', text: 'Desejo de estar morto: no último mês, você desejou estar morto ou desejou poder dormir e não acordar mais?', options: SIM_NAO_C },
-        { key: 'c2', label: '2', text: 'Pensamentos suicidas: no último mês, você teve realmente algum pensamento de se matar?', options: SIM_NAO_C },
-        { key: 'c3', label: '3', text: 'Pensamentos suicidas com método (sem plano específico ou intenção de agir): você pensou em como poderia fazer isso?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
-        { key: 'c4', label: '4', text: 'Intenção suicida sem plano específico: você teve esses pensamentos e alguma intenção de agir de acordo com eles?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
-        { key: 'c5', label: '5', text: 'Intenção suicida com plano específico: você começou a elaborar ou elaborou os detalhes de como se matar? Você pretende levar adiante esse plano?', options: SIM_NAO_C, showIf: (a) => a.c2 === 1 },
-        { key: 'c6', label: '6', text: 'Comportamento suicida: alguma vez na vida você fez alguma coisa, começou a fazer alguma coisa ou se preparou para fazer alguma coisa para acabar com a sua vida? (Ex.: juntou comprimidos, obteve uma arma, doou objetos de valor, escreveu testamento ou bilhete de suicídio; tirou comprimidos do frasco mas não os tomou, pegou uma arma mas mudou de ideia ou alguém a tirou de você, subiu num telhado mas não pulou; ou realmente tomou comprimidos, tentou se dar um tiro, se cortou, tentou se enforcar etc.)', options: SIM_NAO_C },
-        { key: 'c6b', label: '6b', text: 'Se sim: foi nos últimos 3 meses?', options: SIM_NAO_C, showIf: (a) => a.c6 === 1 },
-      ],
-    }],
+    minutes: 10,
+    itemsText: 'ideação, intensidade, comportamento e letalidade',
+    instructions: 'Aviso: esta escala se destina a ser utilizada por indivíduos que receberam treinamento em sua administração. As perguntas são sugestões de investigação; acima de tudo, a determinação da presença de ideação ou comportamento suicida depende do julgamento de quem administra a escala. (Posner et al.; versão Brasil/Português, Mapi.)',
+    sections: cssrsItems(),
+    isHighlighted: (k, v) => (/^i[1-5][vr]$|^(te|ti|ta|ap)[vr]$/.test(k) ? v === 1 : false),
     score(a) {
-      const high = a.c4 === 1 || a.c5 === 1 || (a.c6 === 1 && a.c6b === 1);
-      const mod = !high && (a.c3 === 1 || a.c6 === 1);
-      const low = !high && !mod && (a.c1 === 1 || a.c2 === 1);
-      const risk = high ? 'Risco ALTO' : mod ? 'Risco moderado' : low ? 'Risco baixo' : 'Sem ideação ou comportamento suicida';
-      const lines = [];
-      if (a.c1 === 1) lines.push('Desejo de estar morto no último mês');
-      if (a.c2 === 1) lines.push('Pensamentos suicidas no último mês');
-      if (a.c3 === 1) lines.push('Pensou em método');
-      if (a.c4 === 1) lines.push('Intenção de agir');
-      if (a.c5 === 1) lines.push('Plano específico');
-      if (a.c6 === 1) lines.push(`Comportamento suicida na vida${a.c6b === 1 ? ' — nos últimos 3 meses' : a.c6b === 0 ? ' — há mais de 3 meses' : ''}`);
+      const pm = a.pm || '__', pa = a.pa || '__';
+      const maxIdea = (sfx) => [5, 4, 3, 2, 1].find((n) => a[`i${n}${sfx}`] === 1) || 0;
+      const iv = maxIdea('v'), ir = maxIdea('r');
+      const intens = (sfx) => ['fq', 'du', 'ct', 'dt', 'rz'].reduce((t, k) => t + (Number(a[k + sfx]) || 0), 0);
+      const comp = (sfx) => ['te', 'ti', 'ta', 'ap'].filter((k) => a[k + sfx] === 1);
+      const NOME = { te: 'tentativa efetiva', ti: 'tentativa interrompida', ta: 'tentativa abortada', ap: 'atos preparatórios' };
+      const cv = comp('v'), cr = comp('r');
+      const lines = [
+        `Ideação — durante a vida: ${iv ? `tipo ${iv} (${IDEA_NOMES[iv]}); intensidade ${intens('v')}/25` : 'ausente'}`,
+        `Ideação — últimos ${pm} meses: ${ir ? `tipo ${ir} (${IDEA_NOMES[ir]}); intensidade ${intens('r')}/25` : 'ausente'}`,
+        `Comportamento suicida — durante a vida: ${cv.length ? cv.map((k) => NOME[k] + (a[k + 'vn'] !== undefined && k !== 'ap' ? ` (${a[k + 'vn']})` : '')).join(', ') : 'não'}`,
+        `Comportamento suicida — últimos ${pa} anos: ${cr.length ? cr.map((k) => NOME[k] + (a[k + 'rn'] !== undefined && k !== 'ap' ? ` (${a[k + 'rn']})` : '')).join(', ') : 'não'}`,
+      ];
+      if (a.nav === 1) lines.push(`Comportamento autolesivo não suicida: sim (na vida${a.nar === 1 ? ' e no período recente' : ''})`);
+      if (a.tev === 1) {
+        const l = (k) => (a[k] === undefined ? '—' : a[k] + (a[k] === 0 && a[k + 'p'] !== undefined ? ` (potencial ${a[k + 'p']})` : ''));
+        lines.push(`Letalidade efetiva (0–5): mais recente ${l('lr')} · mais letal ${l('ll')} · primeira ${l('lf')}`);
+      }
+      const high = ir >= 4 || cr.length > 0;
+      const mod = !high && (ir === 3 || cv.length > 0 || iv >= 4);
+      const low = !high && !mod && (ir >= 1 || iv >= 1);
       const alerts = [];
-      if (high) alerts.push('Risco alto de suicídio: considerar avaliação imediata e medidas de segurança.');
+      if (high) alerts.push('Ideação com intenção/plano ou comportamento suicida no período recente: considerar avaliação imediata e medidas de segurança.');
       return {
-        headline: risk,
+        headline: high ? 'Risco ALTO' : mod ? 'Risco moderado' : low ? 'Risco baixo' : 'Sem ideação ou comportamento suicida',
         level: high ? 4 : mod ? 3 : low ? 2 : 0,
-        lines: lines.length ? lines : ['Todas as respostas "Não".'],
+        lines,
         alerts,
-        legend: 'Baixo: sim apenas em 1 e/ou 2 · Moderado: sim em 3, ou comportamento há mais de 3 meses · Alto: sim em 4 ou 5, ou comportamento nos últimos 3 meses.',
+        legend: 'Gravidade da ideação: tipo 1–5 (maior “sim”). Intensidade: soma de frequência, duração, controlabilidade, razões dissuasivas e razões para ideação (0–25). A classificação de risco é uma sugestão (baseada no algoritmo de triagem da Columbia): alto = tipo 4–5 ou comportamento no período recente; moderado = tipo 3 recente, ou comportamento/ideação grave ao longo da vida; baixo = demais ideações.',
+      };
+    },
+  };
+
+  // ---------------------------------------------------------------- BDI-II (Beck, Steer & Brown, 1996; versão brasileira de Gomes-Oliveira et al., 2012)
+  const bdiItem = (title, opts) => ({ text: title, options: opts.map(([v, t]) => ({ v, label: `${v} ${t}` })) });
+  const BDI_ITEMS = [
+    ['Tristeza', [[0, 'Não me sinto triste.'], [1, 'Eu me sinto triste grande parte do tempo.'], [2, 'Estou triste o tempo todo.'], [3, 'Estou tão triste ou tão infeliz que não consigo suportar.']]],
+    ['Pessimismo', [[0, 'Não estou desanimado(a) a respeito do meu futuro.'], [1, 'Eu me sinto mais desanimado(a) a respeito do meu futuro do que de costume.'], [2, 'Não espero que as coisas deem certo para mim.'], [3, 'Sinto que não há esperança quanto ao meu futuro. Acho que só vai piorar.']]],
+    ['Fracasso passado', [[0, 'Não me sinto um(a) fracassado(a).'], [1, 'Tenho fracassado mais do que deveria.'], [2, 'Quando penso no passado, vejo muitos fracassos.'], [3, 'Sinto que como pessoa sou um fracasso total.']]],
+    ['Perda de prazer', [[0, 'Continuo sentindo o mesmo prazer que sentia com as coisas de que gosto.'], [1, 'Não sinto tanto prazer com as coisas como costumava sentir.'], [2, 'Tenho muito pouco prazer nas coisas que costumava gostar.'], [3, 'Não tenho mais nenhum prazer nas coisas.']]],
+    ['Sentimento de culpa', [[0, 'Não me sinto particularmente culpado(a).'], [1, 'Eu me sinto culpado(a) a respeito de várias coisas que fiz e/ou que deveria ter feito.'], [2, 'Eu me sinto culpado(a) a maior parte do tempo.'], [3, 'Eu me sinto culpado(a) o tempo todo.']]],
+    ['Sentimento de punição', [[0, 'Não sinto que estou sendo punido(a).'], [1, 'Sinto que posso ser punido(a).'], [2, 'Eu acho que serei punido(a).'], [3, 'Sinto que estou sendo punido(a).']]],
+    ['Autoestima', [[0, 'Eu me sinto como sempre me senti em relação a mim mesmo(a).'], [1, 'Perdi a confiança em mim mesmo(a).'], [2, 'Estou desapontado(a) comigo mesmo(a).'], [3, 'Não gosto de mim.']]],
+    ['Autocrítica', [[0, 'Não me critico nem me culpo mais do que o habitual.'], [1, 'Estou sendo mais crítico(a) comigo mesmo(a) do que costumava ser.'], [2, 'Eu me critico por todos os meus erros.'], [3, 'Eu me culpo por tudo de ruim que acontece.']]],
+    ['Pensamentos ou desejos suicidas', [[0, 'Não tenho nenhum pensamento de me matar.'], [1, 'Tenho pensamentos de me matar, mas não levaria isso adiante.'], [2, 'Gostaria de me matar.'], [3, 'Eu me mataria se tivesse oportunidade.']]],
+    ['Choro', [[0, 'Não choro mais do que chorava antes.'], [1, 'Choro mais agora do que costumava chorar.'], [2, 'Choro por qualquer coisinha.'], [3, 'Sinto vontade de chorar, mas não consigo.']]],
+    ['Agitação', [[0, 'Não me sinto mais inquieto(a) ou agitado(a) do que me sentia antes.'], [1, 'Eu me sinto mais inquieto(a) ou agitado(a) do que me sentia antes.'], [2, 'Eu me sinto tão inquieto(a) ou agitado(a) que é difícil ficar parado(a).'], [3, 'Estou tão inquieto(a) ou agitado(a) que tenho que estar sempre me mexendo ou fazendo alguma coisa.']]],
+    ['Perda de interesse', [[0, 'Não perdi o interesse por outras pessoas ou por minhas atividades.'], [1, 'Estou menos interessado(a) pelas outras pessoas ou coisas do que costumava estar.'], [2, 'Perdi quase todo o interesse por outras pessoas ou coisas.'], [3, 'É difícil me interessar por alguma coisa.']]],
+    ['Indecisão', [[0, 'Tomo minhas decisões tão bem quanto antes.'], [1, 'Acho mais difícil tomar decisões agora do que antes.'], [2, 'Tenho muito mais dificuldade em tomar decisões agora do que antes.'], [3, 'Tenho dificuldade para tomar qualquer decisão.']]],
+    ['Desvalorização', [[0, 'Não me sinto sem valor.'], [1, 'Não me considero hoje tão útil ou não me valorizo como antes.'], [2, 'Eu me sinto com menos valor quando me comparo com outras pessoas.'], [3, 'Eu me sinto completamente sem valor.']]],
+    ['Falta de energia', [[0, 'Tenho tanta energia hoje como sempre tive.'], [1, 'Tenho menos energia do que costumava ter.'], [2, 'Não tenho energia suficiente para fazer muita coisa.'], [3, 'Não tenho energia suficiente para nada.']]],
+    ['Alterações no padrão de sono', [['0', 'Não percebi nenhuma mudança no meu sono.'], ['1a', 'Durmo um pouco mais do que o habitual.'], ['1b', 'Durmo um pouco menos do que o habitual.'], ['2a', 'Durmo muito mais do que o habitual.'], ['2b', 'Durmo muito menos do que o habitual.'], ['3a', 'Durmo a maior parte do dia.'], ['3b', 'Acordo 1 ou 2 horas mais cedo e não consigo voltar a dormir.']]],
+    ['Irritabilidade', [[0, 'Não estou mais irritado(a) do que o habitual.'], [1, 'Estou mais irritado(a) do que o habitual.'], [2, 'Estou muito mais irritado(a) do que o habitual.'], [3, 'Fico irritado(a) o tempo todo.']]],
+    ['Alterações do apetite', [['0', 'Não percebi nenhuma mudança no meu apetite.'], ['1a', 'Meu apetite está um pouco menor do que o habitual.'], ['1b', 'Meu apetite está um pouco maior do que o habitual.'], ['2a', 'Meu apetite está muito menor do que antes.'], ['2b', 'Meu apetite está muito maior do que antes.'], ['3a', 'Não tenho nenhum apetite.'], ['3b', 'Quero comer o tempo todo.']]],
+    ['Dificuldade de concentração', [[0, 'Posso me concentrar tão bem quanto antes.'], [1, 'Não posso me concentrar tão bem como habitualmente.'], [2, 'É muito difícil para mim manter a concentração em alguma coisa por muito tempo.'], [3, 'Eu acho que não consigo me concentrar em nada.']]],
+    ['Cansaço ou fadiga', [[0, 'Não estou mais cansado(a) ou fadigado(a) do que o habitual.'], [1, 'Fico cansado(a) ou fadigado(a) mais facilmente do que o habitual.'], [2, 'Eu me sinto muito cansado(a) ou fadigado(a) para fazer muitas das coisas que costumava fazer.'], [3, 'Eu me sinto muito cansado(a) ou fadigado(a) para fazer a maioria das coisas que costumava fazer.']]],
+    ['Perda de interesse por sexo', [[0, 'Não notei qualquer mudança recente no meu interesse por sexo.'], [1, 'Estou menos interessado(a) por sexo do que costumava estar.'], [2, 'Estou muito menos interessado(a) em sexo agora.'], [3, 'Perdi completamente o interesse por sexo.']]],
+  ];
+  const bdiPts = (v) => parseInt(String(v), 10) || 0;
+  const bdi2 = {
+    id: 'bdi2',
+    name: 'BDI-II — Inventário de Depressão de Beck II',
+    short: 'BDI-II',
+    topic: 'Depressão',
+    minutes: 8,
+    instructions: 'Este questionário consiste em 21 grupos de afirmações. Por favor, leia cada uma delas cuidadosamente. Depois, escolha uma frase de cada grupo, a que melhor descreva o modo como você tem se sentido nas duas últimas semanas, incluindo o dia de hoje. Se mais de uma afirmação em um grupo lhe parecer igualmente apropriada, escolha a de número mais alto nesse grupo.',
+    sections: [{ items: BDI_ITEMS.map(([t, o]) => bdiItem(t, o)) }],
+    isHighlighted: (k, v) => (k === 9 ? bdiPts(v) > 0 : bdiPts(v) >= 2),
+    score(a) {
+      const total = range(1, 21).reduce((t, k) => t + bdiPts(a[k]), 0);
+      let sev;
+      if (total <= 13) sev = 'Depressão mínima / ausente';
+      else if (total <= 19) sev = 'Depressão leve';
+      else if (total <= 28) sev = 'Depressão moderada';
+      else sev = 'Depressão grave';
+      const alerts = [];
+      if (bdiPts(a[9]) > 0) alerts.push(`Item 9 (pensamentos ou desejos suicidas) pontuado: ${bdiPts(a[9])}. Avaliar risco de suicídio.`);
+      const dir = (v, mais, menos) => (String(v).endsWith('a') ? mais : String(v).endsWith('b') ? menos : null);
+      const lines = [`Pontuação total: ${total} / 63`];
+      const sono = dir(a[16], 'dorme mais', 'dorme menos'), apet = dir(a[18], 'apetite menor', 'apetite maior');
+      if (sono || apet) lines.push([sono && `Sono: ${sono}`, apet && `Apetite: ${apet}`].filter(Boolean).join(' · '));
+      return {
+        headline: `${total} — ${sev}`,
+        level: total >= 29 ? 4 : total >= 20 ? 3 : total >= 14 ? 2 : 0,
+        lines,
+        alerts,
+        legend: '0–13 mínima/ausente · 14–19 leve · 20–28 moderada · 29–63 grave (Gomes-Oliveira et al., 2012).',
       };
     },
   };
@@ -2132,10 +2292,10 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs', 'snap4', 'mchat'];
+  const ORDER = ['phq9', 'bdi2', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
   const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs', 'cars'];
-  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
+  const SCALES = { phq9, bdi2, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
 
   function itemsText(scale) {
     return scale.itemsText || `${countItems(scale)} itens`;

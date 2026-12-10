@@ -107,11 +107,20 @@ const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 2;
 assert.match(E.SCALES.bprs.score(bp).headline, /^36 — Levemente doente/);
 const yc = {}; for (let i = 1; i <= 10; i++) yc[i] = 2;
 assert.match(E.SCALES.ybocsc.score(yc).headline, /^20 — Moderado/);
-assert.deepStrictEqual(E.missing(E.SCALES.cssrs, { c1: 1, c2: 0, c6: 0 }), []);
-assert.deepStrictEqual(E.missing(E.SCALES.cssrs, { c1: 1, c2: 1, c6: 1 }), ['c3', 'c4', 'c5', 'c6b']);
-assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 0 }).headline, /Risco baixo/);
-assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 1, c3: 1, c4: 0, c5: 0, c6: 0 }).headline, /Risco moderado/);
-assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 1, c6b: 1 }).headline, /Risco ALTO/);
+const csBase = { pm: 1, pa: 1, i1v: 0, i2v: 0, tev: 0, nav: 0, tiv: 0, tav: 0, apv: 0 };
+assert.deepStrictEqual(E.missing(E.SCALES.cssrs, csBase), []);
+assert.match(E.SCALES.cssrs.score(csBase).headline, /Sem ideação/);
+assert.deepStrictEqual(E.missing(E.SCALES.cssrs, { ...csBase, i2v: 1 }), ['i2r', 'i3v', 'i4v', 'i5v', 'fqv', 'duv', 'ctv', 'dtv', 'rzv']);
+assert.match(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i1r: 1 }).headline, /Risco baixo/);
+assert.match(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i1r: 1, i2r: 1, i3r: 1 }).headline, /Risco moderado/);
+assert.match(E.SCALES.cssrs.score({ ...csBase, tev: 1, tevn: 2, ter: 1, tern: 1 }).headline, /Risco ALTO/);
+assert.ok(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i4v: 0, i5v: 0, fqv: 2, duv: 2, ctv: 2, dtv: 2, rzv: 2 }).lines[0].includes('tipo 3') );
+// BDI-II
+const bd = {}; for (let i = 1; i <= 21; i++) bd[i] = 1; bd[16] = '1b'; bd[18] = '2a';
+assert.match(E.SCALES.bdi2.score(bd).headline, /^22 — Depressão moderada/);
+assert.match(E.SCALES.bdi2.score(bd).alerts[0], /suicidas/);
+assert.strictEqual(E.sanitize(E.SCALES.bdi2, bd)[16], '1b');
+assert.ok(E.ORDER.includes('bdi2'));
 for (const id of E.CLIN_ORDER) assert.ok(!E.ORDER.includes(id), id);
 // infantis
 const sn = {}; for (let i = 1; i <= 18; i++) sn[i] = i <= 6 ? 2 : 0;
@@ -294,6 +303,7 @@ console.log('✓ pontuação');
       E.forEachItem(scale, (item, k) => items.push([item, k]));
       for (const [item, k] of items) {
         if (!(await doc.isVisible(`#q_${id}_${k}`))) continue;
+        if (item.type) { await doc.fill(`#q_${id}_${k} input`, '1'); continue; }
         const v = id === 'cssrs' ? 0 : E.optionsFor(scale, item)[1].v;
         await doc.click(`label.rate-btn:has(input[name="${id}_${k}"][value="${v}"])`);
       }

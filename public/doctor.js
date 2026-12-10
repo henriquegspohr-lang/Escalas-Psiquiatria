@@ -92,7 +92,7 @@
   // ------------------------------------------------------------ nova aplicação
   // ------------------------------------------------------------ grupos de escalas por área
   const SELF_GROUPS = [
-    ['Humor e ansiedade', ['phq9', 'gad7', 'mdq', 'hcl32']],
+    ['Humor e ansiedade', ['phq9', 'bdi2', 'gad7', 'mdq', 'hcl32']],
     ['Sono', ['psqi', 'epworth']],
     ['TDAH', ['asrs18']],
     ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
