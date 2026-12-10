@@ -120,11 +120,6 @@ assert.match(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i1r: 1 }).headline, /Risc
 assert.match(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i1r: 1, i2r: 1, i3r: 1 }).headline, /Risco moderado/);
 assert.match(E.SCALES.cssrs.score({ ...csBase, tev: 1, tevn: 2, ter: 1, tern: 1 }).headline, /Risco ALTO/);
 assert.ok(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i4v: 0, i5v: 0, fqv: 2, duv: 2, ctv: 2, dtv: 2, rzv: 2 }).lines[0].includes('tipo 3') );
-// BDI-II
-assert.match(E.SCALES.bdi2.score({ total: 22, i9: 1 }).headline, /^22 — Depressão moderada/);
-assert.match(E.SCALES.bdi2.score({ total: 22, i9: 1 }).alerts[0], /suicidas/);
-assert.ok(!E.ORDER.includes('bdi2') && E.CLIN_ORDER.includes('bdi2'));
-assert.strictEqual(E.countItems(E.SCALES.bdi2), 2);
 assert.strictEqual(E.cleanInput({ type: 'number', min: 15, max: 60, step: 0.5 }, 30.5), 30.5);
 assert.strictEqual(E.cleanInput({ type: 'number', min: 15, max: 60, step: 0.5 }, 30.3), undefined);
 assert.strictEqual(E.cleanInput({ type: 'number', min: 0, max: 63 }, 2.5), undefined);
@@ -136,9 +131,8 @@ assert.match(E.SCALES.snap4.score(sn).headline, /^Mais sintomas de desatenção 
 const mc = {}; for (let i = 1; i <= 20; i++) mc[i] = [2, 5, 12].includes(i) ? 0 : 1;
 assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
 assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
-assert.match(E.SCALES.cars.score({ total: 30.5 }).headline, /^30,5 — Autismo leve a moderado/);
-assert.strictEqual(E.sanitize(E.SCALES.cars, { total: 30.5 }).total, 30.5);
-for (const id of ['snap4', 'mchat', 'cars']) assert.match(E.SCALES[id].name, /infantil/);
+assert.ok(!E.SCALES.bdi2 && !E.SCALES.cars);
+for (const id of ['snap4', 'mchat']) assert.match(E.SCALES[id].name, /infantil/);
 console.log('✓ pontuação');
 
 // --- fluxo completo
@@ -309,7 +303,7 @@ console.log('✓ pontuação');
       E.forEachItem(scale, (item, k) => items.push([item, k]));
       for (const [item, k] of items) {
         if (!(await doc.isVisible(`#q_${id}_${k}`))) continue;
-        if (item.type) { await doc.fill(`#q_${id}_${k} input`, id === 'cars' ? '22,5'.replace(',', '.') : '1'); continue; }
+        if (item.type) { await doc.fill(`#q_${id}_${k} input`, '1'); continue; }
         const v = id === 'cssrs' ? 0 : E.optionsFor(scale, item)[1].v;
         await doc.click(`label.rate-btn:has(input[name="${id}_${k}"][value="${v}"])`);
       }
@@ -320,8 +314,6 @@ console.log('✓ pontuação');
     assert.match(allRes, /HAM-D — .*17 — Depressão moderada/s);
     assert.match(allRes, /MADRS — .*10 — Depressão leve/s);
     assert.match(allRes, /Sem ideação ou comportamento suicida/);
-    assert.match(allRes, /CARS — .*22,5 — Sem autismo/s);
-    assert.match(allRes, /BDI-II — .*1 — Depressão mínima/s);      
     assert.deepStrictEqual(reqs, [], 'escalas do médico não devem enviar nada ao servidor');
     await doc.screenshot({ path: path.join(shots, 'medico-todas.png'), fullPage: true });
 

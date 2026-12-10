@@ -5,9 +5,9 @@ já pontuados, sem que nada fique salvo.
 
 **Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
-**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, BDI-II (registro do escore total), HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (base de partida/triagem) e, infantil, CARS (registro do escore total).
+**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (base de partida/triagem).
 
-BDI-II e CARS são instrumentos comerciais (Pearson; WPS): o site não reproduz seus itens, apenas registra o escore total obtido no formulário original. Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e aviso de privacidade: página `/termos`.
+Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e aviso de privacidade: página `/termos`.
 
 ## Como funciona
 
@@ -101,7 +101,6 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | Escala | Regra |
 |---|---|
 | PHQ-9 | Soma dos itens 1–9 (0–27): 0–4 mínimos · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · 20–27 graves (Kroenke 2001). Validação brasileira: corte ≥ 9 (Santos 2013). Alerta se o item 9 > 0. |
-| BDI-II (registro do escore) | Escore total digitado pelo médico (0–63): 0–13 mínima · 14–19 leve · 20–28 moderada · 29–63 grave (manual de Beck). Alerta se item 9 > 0. |
 | GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave; corte ≥ 10 (Spitzer 2006). |
 | ASRS-18 (Mattos 2006) | Parte A = desatenção (A1–A9), Parte B = hiperatividade-impulsividade (B1–B9). Positivo a partir de "Algumas vezes" em A3, A4, A5, A9, B2, B7, B9; nos demais, a partir de "Frequentemente". ≥ 6 positivos em um domínio = diagnóstico possível. Rastreio de 6 itens (A4, A5, A6, A9, B1, B5): ≥ 4 = suspeito. |
 | PSQI-BR | 7 componentes (0–3 cada), soma 0–21 (Buysse 1989). Global > 5 = sono insatisfatório. |
@@ -123,7 +122,6 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | YMRS (Vilela 2005) | Soma 0–58 — na versão brasileira o item 9 vai de 0 a 6 (no original, 0 a 8); item "não avaliado" não soma. Correspondência aproximada com a CGI (Samara 2023): 6 · 12 · 20 · 30 · 40 · 52. |
 | BPRS-A | 18 itens 0–6 (0–108); correspondência aproximada com a CGI (Leucht 2005). |
 | C-SSRS | Gravidade da ideação (1–5), intensidade (0–25), comportamentos e letalidade; risco sugerido pelo algoritmo de triagem. |
-| CARS-BR (registro do escore) | Escore total digitado (15–60, passos de 0,5): < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave. |
 
 Cada escala mostra a referência da versão brasileira abaixo do formulário e no resultado.
 

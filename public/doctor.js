@@ -101,12 +101,11 @@
   ];
   const CLIN_GROUPS = [
     ['Gravidade global', ['cgi']],
-    ['Humor', ['hamd', 'madrs', 'bdi2', 'ymrs']],
+    ['Humor', ['hamd', 'madrs', 'ymrs']],
     ['Ansiedade', ['hama']],
     ['Psicose', ['bprs']],
     ['TOC', ['ybocsc']],
     ['Risco de suicídio', ['cssrs']],
-    ['Infância e adolescência', ['cars']],
   ];
   function renderGroupedPicker(container, order, groups) {
     if (container.childElementCount) return;

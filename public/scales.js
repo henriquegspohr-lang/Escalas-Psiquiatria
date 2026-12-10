@@ -1978,42 +1978,6 @@
     source: 'Posner K et al. Columbia-Suicide Severity Rating Scale (C-SSRS), versão Base de partida/Triagem. Tradução oficial para o Brasil (Mapi Research Institute). Reprodução e uso clínico: consultar The Columbia Lighthouse Project.',
   };
 
-  // ---------------------------------------------------------------- BDI-II (Beck, Steer & Brown, 1996; versão brasileira de Gomes-Oliveira et al., 2012)
-  // BDI-II: instrumento comercial (Pearson/Casa do Psicólogo). O site não reproduz os itens:
-  // o médico aplica o formulário licenciado e digita aqui apenas o escore total (e o item 9).
-  const bdi2 = {
-    id: 'bdi2',
-    rater: 'clinician',
-    name: 'BDI-II — Inventário de Depressão de Beck II (registro do escore)',
-    short: 'BDI-II (escore)',
-    topic: 'Depressão',
-    minutes: 1,
-    instructions: 'O BDI-II é protegido por direitos autorais (Pearson; edição brasileira: Casa do Psicólogo) e seus itens não são reproduzidos neste site. Aplique o formulário original adquirido e registre aqui o escore total e a pontuação do item 9.',
-    sections: [{
-      items: [
-        { key: 'total', label: 'Total', type: 'number', min: 0, max: 63, unit: 'pontos (0–63)', text: 'Escore total do BDI-II', hint: 'Soma dos 21 itens' },
-        { key: 'i9', label: '9', type: 'number', min: 0, max: 3, unit: '(0–3)', text: 'Pontuação do item 9 (pensamentos ou desejos suicidas)', hint: 'Valor marcado no item 9' },
-      ],
-    }],
-    score(a) {
-      const total = Number(a.total) || 0;
-      let sev;
-      if (total <= 13) sev = 'Depressão mínima / ausente';
-      else if (total <= 19) sev = 'Depressão leve';
-      else if (total <= 28) sev = 'Depressão moderada';
-      else sev = 'Depressão grave';
-      const alerts = [];
-      if (Number(a.i9) > 0) alerts.push(`Item 9 (pensamentos ou desejos suicidas) pontuado: ${a.i9}. Avaliar risco de suicídio.`);
-      return {
-        headline: `${total} — ${sev}`,
-        level: total >= 29 ? 4 : total >= 20 ? 3 : total >= 14 ? 2 : 0,
-        lines: [`Pontuação total: ${total} / 63`],
-        alerts,
-        legend: '0–13 mínima/ausente · 14–19 leve · 20–28 moderada · 29–63 grave (pontos de corte do manual: Beck, Steer & Brown, 1996).',
-      };
-    },
-    source: 'Beck AT, Steer RA, Brown GK. BDI-II, 1996. Versão brasileira: Gomes-Oliveira MH, Gorenstein C, Lotufo Neto F, Andrade LH, Wang YP. Rev Bras Psiquiatr 2012;34(4):389-94. © Pearson / Casa do Psicólogo — itens não reproduzidos.',
-  };
 
   // ================================================================ INFÂNCIA E ADOLESCÊNCIA
 
@@ -2144,38 +2108,6 @@
     },
   };
 
-  // ---------------------------------------------------------------- CARS (Schopler et al.; versão brasileira de Pereira, Riesgo & Wagner, 2008)
-  // CARS: instrumento comercial (WPS). O site não reproduz os itens: registra-se apenas o escore total.
-  const cars = {
-    id: 'cars',
-    rater: 'clinician',
-    name: 'CARS — Escala de Avaliação do Autismo na Infância (infantil; registro do escore)',
-    short: 'CARS (infantil, escore)',
-    topic: 'Infantil · Autismo',
-    minutes: 1,
-    instructions: 'A CARS é protegida por direitos autorais (WPS) e seus itens não são reproduzidos neste site. Aplique o formulário original e registre aqui o escore total (15 itens de 1 a 4, com valores intermediários de 0,5).',
-    sections: [{
-      items: [
-        { key: 'total', label: 'Total', type: 'number', min: 15, max: 60, step: 0.5, unit: 'pontos (15–60)', text: 'Escore total da CARS', hint: 'Soma dos 15 itens' },
-      ],
-    }],
-    score(a) {
-      const total = Number(a.total) || 0;
-      const t = String(total).replace('.', ',');
-      let cls;
-      if (total < 30) cls = 'Sem autismo';
-      else if (total < 37) cls = 'Autismo leve a moderado';
-      else cls = 'Autismo grave';
-      return {
-        headline: `${t} — ${cls}`,
-        level: total >= 37 ? 4 : total >= 30 ? 3 : 0,
-        lines: [`Pontuação total: ${t} (15–60)`],
-        alerts: [],
-        legend: 'Pontos de corte de Schopler et al. (1988), usados na validação brasileira: < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave.',
-      };
-    },
-    source: 'Schopler E, Reichler RJ, Renner BR. CARS, 1988. Versão brasileira (CARS-BR): Pereira A, Riesgo RS, Wagner MB. J Pediatr (Rio J) 2008;84(6):487-94. © Western Psychological Services (WPS) — itens não reproduzidos.',
-  };
 
   // ---------------------------------------------------------------- utilidades
   function range(a, b) {
@@ -2270,8 +2202,8 @@
 
   const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
-  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'bdi2', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs', 'cars'];
-  const SCALES = { phq9, bdi2, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
+  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs'];
+  const SCALES = { phq9, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
 
   // Avisos de direitos autorais exibidos junto à fonte de cada escala.
   const COPYRIGHT = {
