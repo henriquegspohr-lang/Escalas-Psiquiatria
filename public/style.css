@@ -119,6 +119,7 @@ label.field { display: block; margin-bottom: 14px; }
 label.field > span { display: block; font-weight: 560; margin-bottom: 6px; font-size: 0.95rem; }
 
 .notice {
+  white-space: pre-line;
   border-radius: 10px;
   padding: 12px 14px;
   background: var(--accent-soft);
@@ -190,6 +191,7 @@ label.field > span { display: block; font-weight: 560; margin-bottom: 6px; font-
 .result-lines { margin: 0 0 8px; padding: 0; list-style: none; }
 .result-lines li { padding: 2px 0; white-space: pre-wrap; }
 .legend { font-size: 0.82rem; color: var(--ink-3); margin-bottom: 8px; }
+.scale-source { font-size: 0.78rem; color: var(--ink-3); margin: 10px 0 0; font-style: italic; }
 details.items summary { cursor: pointer; color: var(--accent); font-weight: 560; padding: 6px 0; }
 table.answers { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 6px; }
 table.answers th, table.answers td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

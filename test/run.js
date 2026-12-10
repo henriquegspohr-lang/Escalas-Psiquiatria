@@ -22,10 +22,11 @@ assert.strictEqual(E.SCALES.phq9.score({ 9: 1 }).alerts.length, 1);
 assert.match(E.SCALES.gad7.score(fill(E.SCALES.gad7, 2)).headline, /^14 — Ansiedade moderada/);
 assert.match(E.SCALES.ybocs.score(fill(E.SCALES.ybocs, 2)).headline, /^20 — Moderado/);
 // ASRS: itens 1-3 sombreados a partir de 2; 4-6 a partir de 3
-const asrs = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2 };
-assert.match(E.SCALES.asrs18.score(asrs).headline, /3\/6/);
-asrs[4] = 3;
-assert.match(E.SCALES.asrs18.score(asrs).headline, /4\/6.*altamente compatíveis/);
+const asrs = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 3, 8: 3 };
+assert.match(E.SCALES.asrs18.score(asrs).headline, /Desatenção 5\/9.*abaixo/);
+asrs[9] = 2;
+assert.match(E.SCALES.asrs18.score(asrs).headline, /Desatenção 6\/9.*diagnóstico possível/);
+assert.match(E.SCALES.asrs18.score(asrs).lines[2], /3 de 6.*não suspeito/);
 // PHQ "dificuldade" só é exigida se algum item > 0
 const zeros = {};
 for (let i = 1; i <= 9; i++) zeros[i] = 0;
@@ -43,9 +44,9 @@ assert.ok(ps.lines.some((l) => /Eficiência habitual do sono: 1 \(81%; 8h00 no l
 assert.match(E.SCALES.psqi.score({ q1: '22:30', q2: 10, q3: '06:30', q4: 7.5, q5a: 0, q6: 0, q7: 0, q8: 0, q9: 0 }).headline, /^0 — Sono de boa qualidade/);
 assert.deepStrictEqual(E.sanitize(E.SCALES.psqi, { ...PSQI_OK, q2: 'x', q5jt: ' calor ' }).q5jt, 'calor');
 // Epworth
-assert.match(E.SCALES.epworth.score(fill(E.SCALES.epworth, 2)).headline, /^16 — Sonolência excessiva grave/);
-assert.match(E.SCALES.epworth.score({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 0, 7: 0, 8: 0 }).headline, /^10 — Sonolência excessiva que deve ser investigada/);
-assert.match(E.SCALES.epworth.score({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 }).headline, /^8 — Sem sonolência/);
+assert.match(E.SCALES.epworth.score(fill(E.SCALES.epworth, 2)).headline, /^16 — Sonolência diurna excessiva grave/);
+assert.match(E.SCALES.epworth.score({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 0, 7: 0, 8: 0 }).headline, /^10 — Dentro da faixa normal/);
+assert.match(E.SCALES.epworth.score({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1 }).headline, /^8 — Dentro da faixa normal/);
 // MDQ: 8 "sim" -> positivo pelo corte brasileiro; q2 só aparece com >1 sim
 const mdqA = {}; for (let i = 1; i <= 13; i++) mdqA[i] = i <= 8 ? 1 : 0;
 assert.match(E.SCALES.mdq.score({ ...mdqA, q2: 1, q3: 2 }).headline, /8\/13.*POSITIVO/);
@@ -97,10 +98,10 @@ const md = {}; for (let i = 1; i <= 10; i++) md[i] = 2;
 assert.match(E.SCALES.madrs.score(md).headline, /^20 — Depressão moderada/);
 assert.strictEqual(E.optionsFor(E.SCALES.madrs, E.SCALES.madrs.sections[0].items[0]).length, 7); // 0–6
 const ha = {}; for (let i = 1; i <= 14; i++) ha[i] = 2;
-assert.match(E.SCALES.hama.score(ha).headline, /^28 — Ansiedade moderada a grave/);
+assert.match(E.SCALES.hama.score(ha).headline, /^28 — Ansiedade grave/);
 assert.ok(E.SCALES.hama.score(ha).lines[1].includes('psíquica (itens 1–6 e 14): 14'));
 const ym = {}; for (let i = 1; i <= 11; i++) ym[i] = [5, 6, 8, 9].includes(i) ? 4 : 1;
-assert.match(E.SCALES.ymrs.score(ym).headline, /^23 — Mania moderada/);
+assert.match(E.SCALES.ymrs.score(ym).headline, /^23 — Moderadamente doente/);
 assert.match(E.SCALES.ymrs.score({ ...ym, 1: 'x' }).headline, /^22 — /);
 assert.strictEqual(E.sanitize(E.SCALES.ymrs, { ...ym, 1: 'x' })[1], 'x');
 const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 1;
@@ -129,7 +130,7 @@ assert.strictEqual(E.countItems(E.SCALES.snap4), 18);
 assert.match(E.SCALES.snap4.score(sn).headline, /^Mais sintomas de desatenção que o esperado/);
 const mc = {}; for (let i = 1; i <= 20; i++) mc[i] = [2, 5, 12].includes(i) ? 0 : 1;
 assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
-assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco moderado/);
+assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
 const ca = {}; for (let i = 1; i <= 15; i++) ca[i] = 2; ca[1] = 2.5;
 assert.match(E.SCALES.cars.score(ca).headline, /^30,5 — Autismo leve a moderado/);
 assert.strictEqual(E.sanitize(E.SCALES.cars, ca)[1], 2.5);
@@ -246,7 +247,7 @@ console.log('✓ pontuação');
     assert.match(res, /6 — Sono de má qualidade/);
     assert.match(res, /barulho da rua/);
     assert.match(res, /Dificuldade funcional: Muita dificuldade/);
-    assert.match(res, /6\/6 na área sombreada/);
+    assert.match(res, /Desatenção 9\/9 · Hiperatividade-impulsividade 9\/9 — diagnóstico possível/);
     assert.match(res, /20 — Moderado/);
     assert.match(res, /Medo de maçanetas de hotel/);
     assert.match(res, /Escala de Sonolência de Epworth/);
@@ -255,7 +256,7 @@ console.log('✓ pontuação');
     assert.match(res, /Álcool 26 — intervenção breve/);         // ASSIST v3.1: 2+3+4+5+6+6
     assert.match(res, /7 — Dependência de grau elevado/);            // Fagerström
     assert.match(res, /Abaixo do ponto de corte/);          // SNAP-IV: tudo "nem um pouco"
-    assert.match(res, /M-CHAT-R .*3 — Risco moderado/s);               // M-CHAT: tudo "Sim" → risco nos itens 2, 5 e 12
+    assert.match(res, /M-CHAT-R .*3 — Risco médio/s);               // M-CHAT: tudo "Sim" → risco nos itens 2, 5 e 12
     // botões de cópia
     await doc.click('button:has-text("Copiar resultado")');
     const resTxt = await doc.evaluate(() => navigator.clipboard.readText());
@@ -287,7 +288,7 @@ console.log('✓ pontuação');
     await doc.click('#clinDoneBtn');
     await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
     const cgiRes = await doc.textContent('#resultView');
-    assert.match(cgiRes, /CGI-S 4 — Moderadamente doente · CGI-I 2 — Muito melhor/);
+    assert.match(cgiRes, /CGI-S 4 — Moderadamente doente · CGI-I 2 — Melhora parcial/);
     assert.match(await doc.textContent('#list'), /Paciente CGI.*Preenchida pelo médico/);
     await doc.click('button:has-text("Copiar resultado")');
     assert.match(await doc.evaluate(() => navigator.clipboard.readText()), /• CGI: CGI-S 4/);

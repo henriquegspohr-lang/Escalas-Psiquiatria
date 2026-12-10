@@ -82,10 +82,11 @@
     const nodes = [];
     nodes.push(el('div', { class: 'progress' }, el('div', { style: `width:${(step / scales.length) * 100}%` })));
     nodes.push(el('h1', { text: scale.name }));
-    nodes.push(el('div', { class: 'notice', text: scale.instructions }));
+    if (scale.instructions) nodes.push(el('div', { class: 'notice', text: scale.instructions }));
     if (scale.scaleHint) nodes.push(el('div', { class: 'scale-hint', text: 'Escala: ' + scale.scaleHint }));
     form = window.ScaleForm.create(scale, answers[scale.id], save);
     nodes.push(...form.nodes);
+    if (scale.source) nodes.push(el('p', { class: 'scale-source', text: 'Fonte: ' + scale.source }));
 
     const isLast = step === scales.length - 1;
     nodes.push(el('div', { class: 'nav' },

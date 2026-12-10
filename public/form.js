@@ -220,6 +220,7 @@
         if (sec.prompt) head.append(el('div', { class: 'prompt', text: sec.prompt }));
         wrap.append(head);
       } else {
+        if (sec.preface) wrap.append(el('div', { class: 'notice', text: sec.preface }));
         if (sec.title) wrap.append(el('h2', { class: 'sec-title', text: sec.title }));
         if (sec.prompt) wrap.append(el('p', { class: 'muted', text: sec.prompt }));
       }

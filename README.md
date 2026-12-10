@@ -98,18 +98,31 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 
 | Escala | Regra |
 |---|---|
-| PHQ-9 | Soma dos itens 1–9 (0–27): <5 sem sintomas · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · ≥20 graves. Alerta se o item 9 for maior que 0. Inclui a pergunta de dificuldade funcional (não pontuada). |
-| GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave. |
-| ASRS-18 | Conta os itens na área sombreada da tabela original: itens 1–3, 9, 12 e 18 a partir de "De vez em quando"; os demais a partir de "Quase sempre". Parte A com 4 ou mais = sintomas altamente compatíveis. Mostra também as subescalas de desatenção e de hiperatividade/impulsividade. |
-| PSQI-BR | 7 componentes (0–3 cada) somados, de 0 a 21: qualidade subjetiva, latência, duração, eficiência (horas dormidas ÷ horas no leito), distúrbios, medicação e disfunção diurna. Pontuação global > 5 = sono de má qualidade. |
-| Epworth (texto SBPT) | Soma de 8 itens (0–24): ≥ 10 sonolência excessiva que deve ser investigada · ≥ 16 grave. |
-| MDQ (B-QTH) | Conta os "sim" da questão 1 (0–13). Corte brasileiro ≥ 8 (Castelo et al., 2010). Também mostra o critério original: ≥ 7, mesmo período e problema moderado/grave. |
-| HCL-32 (BV) | Conta os "sim" da questão 3 (0–32). Corte brasileiro ≥ 18 (Soares et al., 2010). Mostra também impacto, reação dos outros, duração e frequência dos "altos". |
-| AUDIT (SUPERA/Méndez 1999) | Soma (0–40): 0–7 baixo risco · 8–15 uso de risco · 16–19 uso nocivo · ≥ 20 provável dependência. Pulos do formulário: Q1 = Nunca → 9-10; Q2 + Q3 = 0 → 9-10 (itens pulados valem 0). |
-| ASSIST OMS v3.1 | Escore por substância = Q2+Q3+Q4+Q5+Q6+Q7 (tabaco sem Q5). Álcool: 0–10 nenhuma intervenção · 11–26 intervenção breve · ≥ 27 tratamento mais intensivo. Demais: 0–3 · 4–26 · ≥ 27. Alerta para uso injetável nos últimos 3 meses. |
+| PHQ-9 | Soma dos itens 1–9 (0–27): 0–4 mínimos · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · 20–27 graves (Kroenke 2001). Validação brasileira: corte ≥ 9 (Santos 2013). Alerta se o item 9 > 0. |
+| BDI-II | Soma (0–63): 0–13 mínima · 14–19 leve · 20–28 moderada · 29–63 grave (manual de Beck). Itens 16 e 18 com subopções a/b. Alerta se item 9 > 0. |
+| GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave; corte ≥ 10 (Spitzer 2006). |
+| ASRS-18 (Mattos 2006) | Parte A = desatenção (A1–A9), Parte B = hiperatividade-impulsividade (B1–B9). Positivo a partir de "Algumas vezes" em A3, A4, A5, A9, B2, B7, B9; nos demais, a partir de "Frequentemente". ≥ 6 positivos em um domínio = diagnóstico possível. Rastreio de 6 itens (A4, A5, A6, A9, B1, B5): ≥ 4 = suspeito. |
+| PSQI-BR | 7 componentes (0–3 cada), soma 0–21 (Buysse 1989). Global > 5 = sono insatisfatório. |
+| Epworth (ESS-BR) | Soma de 8 itens (0–24): > 10 sugere sonolência diurna excessiva (Bertolazi 2009); gradação de Johns 11–12 leve · 13–15 moderada · 16–24 grave. |
+| MDQ | Conta os "sim" da questão 1 (0–13). Corte brasileiro ≥ 8 (Castelo 2010). Mostra também o critério original (≥ 7 + mesmo período + problema moderado/grave). |
+| HCL-32 (VB) | Conta os "sim" (0–32). Corte brasileiro ≥ 18 (Soares 2010). |
+| AUDIT | Soma (0–40): 0–7 · 8–15 · 16–19 · ≥ 20 (zonas da OMS). Pulos do formulário: itens pulados valem 0. |
+| ASSIST OMS v3.1 | Escore por substância = Q2–Q7 (tabaco sem Q5). Álcool 0–10 / 11–26 / ≥ 27; demais 0–3 / 4–26 / ≥ 27. |
 | Fagerström | Soma (0–10): 0–2 muito baixo · 3–4 baixo · 5 médio · 6–7 elevado · 8–10 muito elevado. |
-| Lista TOC | Qualitativa: mostra os itens assinalados por categoria, os itens com grau 3–4 e as respostas abertas. |
-| Y-BOCS | Obsessões (1–5) + compulsões (6–10), de 0 a 40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
+| Lista TOC (Cordioli) | Qualitativa, sem ponto de corte. |
+| Y-BOCS (autoaplicada e entrevistador; Asbahr 1996) | Obsessões (1–5) + compulsões (6–10), 0–40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
+| SNAP-IV | ≥ 6 itens "bastante/demais" em desatenção (1–9) ou hiperatividade/impulsividade (10–18). |
+| M-CHAT-R (tradução oficial brasileira) | 0–2 baixo risco · 3–7 risco médio (consulta de seguimento) · 8–20 risco elevado. |
+| CGI | CGI-S 1–7; CGI-I 1–7 (Guy 1976). |
+| HAM-D 21 | Soma 0–62 conforme formulário: 7–17 leve · 18–24 moderada · ≥ 25 grave; mostra subtotal HAM-D 17. |
+| MADRS | Soma 0–60: 0–6 · 7–19 leve · 20–34 moderada · ≥ 35 grave (Snaith 1986). |
+| HAM-A | Soma 0–56: 0–7 mínima · 8–14 leve · 15–23 moderada · ≥ 24 grave (Matza 2010). |
+| YMRS (Vilela 2005) | Soma 0–58 — na versão brasileira o item 9 vai de 0 a 6 (no original, 0 a 8); item "não avaliado" não soma. Correspondência aproximada com a CGI (Samara 2023): 6 · 12 · 20 · 30 · 40 · 52. |
+| BPRS-A | 18 itens 0–6 (0–108); correspondência aproximada com a CGI (Leucht 2005). |
+| C-SSRS | Gravidade da ideação (1–5), intensidade (0–25), comportamentos e letalidade; risco sugerido pelo algoritmo de triagem. |
+| CARS-BR | 15 itens 1–4 (15–60): < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave. |
+
+Cada escala mostra a referência da versão brasileira abaixo do formulário e no resultado.
 
 As escalas são instrumentos de apoio e não substituem a avaliação clínica.
 

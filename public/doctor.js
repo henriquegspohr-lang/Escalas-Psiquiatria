@@ -180,7 +180,8 @@
         el('h2', { text: scale.name }),
         scale.instructions ? el('div', { class: 'notice', text: scale.instructions }) : null,
         scale.scaleHint ? el('div', { class: 'scale-hint', text: 'Escala: ' + scale.scaleHint }) : null,
-        form.nodes);
+        form.nodes,
+        scale.source ? el('p', { class: 'scale-source', text: 'Fonte: ' + scale.source }) : null);
     });
     $('clinForm').replaceChildren(
       el('div', { class: 'btn-row list-head' },
@@ -444,6 +445,7 @@
         sc.alerts.map((t) => el('div', { class: 'notice danger', text: '⚠ ' + t })),
         el('ul', { class: 'result-lines' }, sc.lines.map((l) => el('li', { text: l }))),
         el('div', { class: 'legend', text: sc.legend }),
+        scale.source ? el('div', { class: 'legend scale-source', text: 'Fonte: ' + scale.source }) : null,
         el('details', { class: 'items' },
           el('summary', { text: 'Ver respostas item a item' }),
           el('table', { class: 'answers' },
