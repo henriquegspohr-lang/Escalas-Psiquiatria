@@ -103,8 +103,9 @@ const ym = {}; for (let i = 1; i <= 11; i++) ym[i] = [5, 6, 8, 9].includes(i) ? 
 assert.match(E.SCALES.ymrs.score(ym).headline, /^23 — Mania moderada/);
 assert.match(E.SCALES.ymrs.score({ ...ym, 1: 'x' }).headline, /^22 — /);
 assert.strictEqual(E.sanitize(E.SCALES.ymrs, { ...ym, 1: 'x' })[1], 'x');
-const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 2;
-assert.match(E.SCALES.bprs.score(bp).headline, /^36 — Levemente doente/);
+const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 1;
+assert.match(E.SCALES.bprs.score(bp).headline, /^18 — Levemente doente/);
+assert.strictEqual(E.optionsFor(E.SCALES.bprs, E.SCALES.bprs.sections[0].items[0]).length, 7);
 const yc = {}; for (let i = 1; i <= 10; i++) yc[i] = 2;
 assert.match(E.SCALES.ybocsc.score(yc).headline, /^20 — Moderado/);
 const csBase = { pm: 1, pa: 1, i1v: 0, i2v: 0, tev: 0, nav: 0, tiv: 0, tav: 0, apv: 0 };
