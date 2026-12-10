@@ -2437,10 +2437,65 @@
     source: 'Addington D, Addington J, Schissel B. Schizophr Res 1990;3:247-51; Addington D, Addington J, Atkinson M. Schizophr Res 1996;19:205-12. Versão em português: Bressan RA, Chaves AC, Shirakawa I, Mari JJ. Schizophr Res 1998;32:41-9. Texto conforme a página oficial da CDSS (University of Calgary), tradução do Dr. Rodrigo Affonseca Bressan.',
   };
 
-  const ORDER = ['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'snap4', 'mchat'];
+  // ---------------------------------------------------------------- OLBI — Oldenburg Burnout Inventory (Demerouti et al.) — versão brasileira (Schuster & Dias, 2018)
+  // Texto conforme a Tabela 4 ("Modelo Final OLBI", 13 itens) de Schuster MS, Dias VV. Ciênc Saúde Coletiva 2018;23(2):553-62.
+  const OLBI_DT = [1, 2, 3, 4, 5, 6, 7];
+  const OLBI_EE = [8, 9, 10, 11, 12, 13];
+  const OLBI_INV = [1, 4, 6, 10, 12]; // itens redigidos no sentido positivo (DT1, DT4, DT7, EE3, EE5)
+  const olbi = {
+    id: 'olbi',
+    name: 'OLBI — Inventário de Burnout de Oldenburg',
+    short: 'OLBI',
+    topic: 'Burnout',
+    minutes: 3,
+    instructions: 'Para cada afirmação, marque de 1 (discordo plenamente) a 4 (concordo plenamente).',
+    options: [
+      { v: 1, label: '1 — Discordo plenamente' },
+      { v: 2, label: '2' },
+      { v: 3, label: '3' },
+      { v: 4, label: '4 — Concordo plenamente' },
+    ],
+    sections: [{
+      items: [
+        'Com frequência faço coisas novas e interessantes no meu trabalho',
+        'Cada vez falo mais e com mais frequência de forma negativa sobre meu trabalho',
+        'Ultimamente, tenho realizado meu trabalho de forma quase mecânica',
+        'Considero meu trabalho um desafio positivo',
+        'Com o passar do tempo, venho me desinteressado do meu trabalho',
+        'Sinto-me cada vez mais empenhado no meu trabalho',
+        'Muitas vezes sinto-me farto das minhas tarefas',
+        'Há dias em que me sinto cansado antes mesmo de chegar ao trabalho',
+        'Depois do trabalho, preciso de mais tempo para sentir-me melhor do que precisava antigamente',
+        'Consigo suportar muito bem as pressões do meu trabalho',
+        'Durante o meu trabalho, sinto-me emocionalmente esgotado',
+        'Depois das tarefas profissionais, tenho energia para as minhas atividades de lazer',
+        'Depois do trabalho, sinto-me cansado e sem energia',
+      ].map((t) => ({ text: t })),
+    }],
+    score(a) {
+      const val = (i) => { const x = Number(a[i]) || 0; return OLBI_INV.includes(i) ? 5 - x : x; };
+      const media = (its) => its.reduce((s, i) => s + val(i), 0) / its.length;
+      const fmt = (x) => x.toFixed(2).replace('.', ',');
+      const ee = media(OLBI_EE);
+      const dt = media(OLBI_DT);
+      return {
+        headline: `Exaustão ${fmt(ee)} · Desligamento do trabalho ${fmt(dt)} (1–4)`,
+        level: Math.max(ee, dt) >= 3 ? 2 : 0,
+        lines: [
+          `Exaustão (itens 8–13): média ${fmt(ee)} / 4`,
+          `Desligamento do trabalho (itens 1–7): média ${fmt(dt)} / 4`,
+        ],
+        alerts: [],
+        legend: 'Versão final brasileira de 13 itens (Schuster & Dias, 2018): desligamento do trabalho = itens 1–7 (DT1, DT2, DT3, DT4, DT5, DT7, DT8); exaustão = itens 8–13 (EE1, EE2, EE3, EE4, EE5, EE7). Os itens redigidos no sentido positivo (1, 4, 6, 10 e 12) são invertidos (1↔4, 2↔3). Cada dimensão é a média dos seus itens (1–4); quanto maior a média, maiores os índices de burnout. Não há ponto de corte validado; o resultado é descritivo (no estudo brasileiro, médias de 2,33 em exaustão e 2,4 em desligamento foram consideradas intermediárias). Burnout não é diagnóstico psiquiátrico (CID-11 QD85); avalie também depressão e ansiedade.',
+      };
+    },
+    source: 'Demerouti E, Bakker AB, Vardakou I, Kantas A. Eur J Psychol Assess 2003;19(1):12-23. Versão brasileira: Schuster MS, Dias VV. Oldenburg Burnout Inventory - validação de uma nova forma de mensurar Burnout no Brasil. Ciênc Saúde Coletiva 2018;23(2):553-62 (Tabela 4, modelo final).',
+  };
+
+  const ORDER = ['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
   const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'cdss', 'ybocsc', 'cssrs'];
-  const SCALES = { phq9, gad7, dass21, pcl5, minispin, epworth, stopbang, whoqol, cdss, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
+  const SCALES = { phq9, gad7, dass21, pcl5, minispin, epworth, stopbang, whoqol, olbi, cdss, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
 
   // Avisos de direitos autorais exibidos junto à fonte de cada escala.
   const COPYRIGHT = {
@@ -2462,6 +2517,7 @@
     stopbang: 'Propriedade da University Health Network. Para obter mais informações: www.stopbang.ca',
     whoqol: '© Organização Mundial da Saúde. Versão em português: Grupo WHOQOL no Brasil (UFRGS).',
     cdss: '© Dr. Donald Addington (University of Calgary).',
+    olbi: 'Demerouti E et al. Instrumento de uso livre (Sinval et al., Front Psychol 2019).',
   };
   Object.keys(COPYRIGHT).forEach((id) => { SCALES[id].source = `${SCALES[id].source} Direitos autorais: ${COPYRIGHT[id]}`; });
 

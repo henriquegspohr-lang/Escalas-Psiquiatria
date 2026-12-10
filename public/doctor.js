@@ -98,7 +98,7 @@
     ['TDAH', ['asrs18']],
     ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
     ['TOC', ['toclista', 'ocir']],
-    ['Qualidade de vida', ['whoqol']],
+    ['Qualidade de vida e burnout', ['whoqol', 'olbi']],
     ['Infância e adolescência', ['snap4', 'mchat']],
   ];
   const CLIN_GROUPS = [

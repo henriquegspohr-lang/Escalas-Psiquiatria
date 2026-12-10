@@ -62,6 +62,13 @@ assert.match(E.SCALES.cdss.score(fill(E.SCALES.cdss, 1)).headline, /^9 — Acima
 assert.match(E.SCALES.cdss.score({ 1: 2, 2: 2, 3: 2 }).headline, /^6 — Abaixo do corte/);
 assert.strictEqual(E.SCALES.cdss.score({ 8: 1 }).alerts.length, 1);
 assert.ok(E.CLIN_ORDER.includes('cdss') && !E.ORDER.includes('cdss'));
+assert.ok(!E.SCALES.cbi && !E.ORDER.includes('cbi'));
+assert.strictEqual(E.countItems(E.SCALES.olbi), 13);
+const olbiAll = (v) => { const a = {}; for (let i = 1; i <= 13; i++) a[i] = v; return a; };
+assert.match(E.SCALES.olbi.score(olbiAll(4)).headline, /^Exaustão 3,00 · Desligamento do trabalho 2,71/);
+assert.match(E.SCALES.olbi.score(olbiAll(1)).headline, /^Exaustão 2,00 · Desligamento do trabalho 2,29/);
+const olbiMax = olbiAll(4); [1, 4, 6, 10, 12].forEach((i) => { olbiMax[i] = 1; });
+assert.match(E.SCALES.olbi.score(olbiMax).headline, /^Exaustão 4,00 · Desligamento do trabalho 4,00/);
 // Epworth
 assert.match(E.SCALES.epworth.score(fill(E.SCALES.epworth, 2)).headline, /^16 — Sonolência diurna excessiva grave/);
 assert.match(E.SCALES.epworth.score({ 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 0, 7: 0, 8: 0 }).headline, /^10 — Dentro da faixa normal/);

@@ -3,7 +3,7 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, DASS-21, PCL-5, Mini-SPIN, Epworth, STOP-Bang, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R, WHOQOL-BREF e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
+**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, DASS-21, PCL-5, Mini-SPIN, Epworth, STOP-Bang, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R, WHOQOL-BREF, OLBI (burnout) e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
 **Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Calgary (ECDE), Y-BOCS (entrevistador), C-SSRS (base de partida/triagem).
 
@@ -117,6 +117,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | OCI-R (Souza 2008/2011) | Soma 0–72 e 6 subescalas (0–12). Corte do original ≥ 21 (Foa 2002); sem corte brasileiro. |
 | Y-BOCS (entrevistador; Asbahr 1996) | Obsessões (1–5) + compulsões (6–10), 0–40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
 | WHOQOL-BREF (Fleck 2000) | Sintaxe oficial: questões 3, 4 e 26 invertidas; 4 domínios (média × 4 → 4–20 → 0–100). Sem ponto de corte. |
+| OLBI (Schuster & Dias 2018) | 13 itens 1–4; exaustão (6) e desligamento do trabalho (7), média por dimensão; itens positivos invertidos. Sem ponto de corte. |
 | SNAP-IV | ≥ 6 itens "bastante/demais" em desatenção (1–9) ou hiperatividade/impulsividade (10–18). |
 | M-CHAT-R (tradução oficial brasileira) | 0–2 baixo risco · 3–7 risco médio (consulta de seguimento) · 8–20 risco elevado. |
 | CGI | CGI-S 1–7; CGI-I 1–7 (Guy 1976). |
