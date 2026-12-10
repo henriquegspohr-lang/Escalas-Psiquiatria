@@ -96,7 +96,7 @@
 
     /** Divide "3 — Descrição" em código ("3") e descrição. */
     function splitLabel(label) {
-      const m = /^(\d+(?:,\d+)?) — (.+)$/.exec(label);
+      const m = /^(\d+(?:,\d+)?|[A-Z]) — (.+)$/.exec(label);
       return m ? { code: m[1], desc: m[2] } : { code: label, desc: '' };
     }
 
@@ -127,6 +127,9 @@
           num ? el('span', { class: 'q-num', text: num + '.' }) : null,
           item.title ? el('strong', { text: item.title }) : null,
           item.title && item.text ? el('span', { class: 'rate-text', text: ' ' + item.text }) : !item.title ? el('span', { text: item.text }) : null),
+        item.guide ? el('details', { class: 'rate-guide' },
+          el('summary', { text: item.guideTitle || 'Perguntas sugeridas para a entrevista' }),
+          el('ul', null, item.guide.map((t) => el('li', { text: t })))) : null,
         row,
         opts.some((o) => o.desc) ? descEl : null,
         opts.some((o) => o.desc) ? el('details', { class: 'rate-all' },

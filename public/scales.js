@@ -1237,136 +1237,165 @@
   };
   const clinItem = (title, text, options) => ({ title, text, options });
 
-  // ---------------------------------------------------------------- HAM-D 17 (Hamilton, 1960)
+  // ---------------------------------------------------------------- HAM-D 21 (Hamilton, 1960) — versão do PDF do usuário
+  const hk = (key, title, text, options, extra) => Object.assign({ key, label: String(key).replace(/[a-z]+$/, (m) => m.toUpperCase()), title, text, options }, extra || {});
   const hamd = {
     id: 'hamd',
     rater: 'clinician',
-    name: 'HAM-D — Escala de Avaliação de Depressão de Hamilton (17 itens)',
-    short: 'HAM-D 17',
+    name: 'HAM-D — Escala de Hamilton para Depressão (21 itens)',
+    short: 'HAM-D 21',
     topic: 'Depressão',
-    minutes: 15,
-    instructions: 'Avaliar com base na entrevista clínica, considerando a última semana.',
+    minutes: 20,
+    itemsText: '21 itens',
+    instructions: 'Todos os itens devem ser preenchidos. Assinalar o número apropriado.',
     sections: [{
       items: [
-        clinItem('Humor deprimido', 'Tristeza, desesperança, desamparo, inutilidade.', numOpts([
+        hk(1, 'Humor deprimido', 'Tristeza, desesperança, desamparo, inutilidade.', numOpts([
           'Ausente',
           'Sentimentos relatados apenas ao ser inquirido',
           'Sentimentos relatados espontaneamente com palavras',
           'Comunica os sentimentos não com palavras, isto é, com a expressão facial, a postura, a voz e a tendência ao choro',
-          'O paciente comunica quase exclusivamente esses sentimentos, tanto no relato verbal como na comunicação não verbal',
+          'Sentimentos deduzidos da comunicação verbal e não verbal do paciente',
         ])),
-        clinItem('Sentimentos de culpa', '', numOpts([
+        hk(2, 'Sentimentos de culpa', '', numOpts([
           'Ausente',
           'Autorrecriminação; sente que decepcionou os outros',
           'Ideias de culpa ou ruminação sobre erros passados ou más ações',
-          'A doença atual é um castigo. Delírio de culpa',
+          'A doença atual é um castigo',
           'Ouve vozes de acusação ou denúncia e/ou tem alucinações visuais ameaçadoras',
         ])),
-        clinItem('Suicídio', '', numOpts([
+        hk(3, 'Suicídio', '', numOpts([
           'Ausente',
           'Sente que a vida não vale a pena',
-          'Desejaria estar morto ou pensa na possibilidade de sua própria morte',
+          'Desejaria estar morto ou pensa na probabilidade de sua própria morte',
           'Ideias ou gestos suicidas',
-          'Tentativa de suicídio (qualquer tentativa séria)',
+          'Tentativa de suicídio (qualquer tentativa séria, marcar 4)',
         ])),
-        clinItem('Insônia inicial', '', numOpts([
-          'Sem dificuldade para conciliar o sono',
-          'Queixa-se de dificuldade ocasional para conciliar o sono (mais de meia hora)',
+        hk(4, 'Insônia inicial', '', numOpts([
+          'Sem dificuldades para conciliar o sono',
+          'Queixa-se de dificuldade ocasional para conciliar o sono, isto é, mais de meia hora',
           'Queixa-se de dificuldade para conciliar o sono todas as noites',
         ])),
-        clinItem('Insônia intermediária', '', numOpts([
-          'Sem dificuldade',
-          'Queixa-se de inquietude e perturbação durante a noite',
-          'Acorda à noite — qualquer saída da cama (exceto para urinar)',
+        hk(5, 'Insônia intermediária', '', numOpts([
+          'Sem dificuldades',
+          'O paciente se queixa de inquietude e perturbação durante a noite',
+          'Acorda à noite — qualquer saída da cama marcar 2 (exceto para urinar)',
         ])),
-        clinItem('Insônia tardia', '', numOpts([
-          'Sem dificuldade',
+        hk(6, 'Insônia tardia', '', numOpts([
+          'Sem dificuldades',
           'Acorda de madrugada, mas volta a dormir',
-          'Incapaz de voltar a dormir se levantar-se da cama',
+          'Incapaz de voltar a conciliar o sono se deixar a cama',
         ])),
-        clinItem('Trabalho e atividades', '', numOpts([
-          'Sem dificuldade',
-          'Pensamentos e sentimentos de incapacidade, fadiga ou fraqueza relacionados a atividades, trabalho ou passatempos',
-          'Perda de interesse por atividades, passatempos ou trabalho — relatada diretamente ou percebida indiretamente (desatenção, indecisão, vacilação; sente que precisa se esforçar)',
-          'Diminuição do tempo gasto em atividades ou queda de produtividade',
-          'Parou de trabalhar devido à doença atual',
+        hk(7, 'Trabalho e atividades', '', numOpts([
+          'Sem dificuldades',
+          'Pensamento e sentimentos de incapacidade, fadiga ou fraqueza relacionada a atividades, trabalho ou passatempos',
+          'Perda de interesse por atividades (passatempos ou trabalho), quer diretamente relatada pelo paciente, quer indiretamente por desatenção, indecisão e vacilação (sente que precisa esforçar-se para o trabalho ou atividade)',
+          'Diminuição do tempo gasto em atividades ou queda de produtividade. No hospital, marcar 3 se o paciente não passar ao menos 3 horas por dia em atividades externas (trabalho hospitalar ou passatempo)',
+          'Parou de trabalhar devido à doença atual. No hospital, marcar 4 se o paciente não se ocupar com outras atividades, além de pequenas tarefas do leito, ou for incapaz de realizá-las sem ajuda',
         ])),
-        clinItem('Retardo', 'Lentidão de pensamento e fala; dificuldade de concentração; diminuição da atividade motora.', numOpts([
+        hk(8, 'Retardo', 'Lentidão de ideias e fala; dificuldade de concentração; atividade motora diminuída.', numOpts([
           'Pensamento e fala normais',
-          'Leve retardo durante a entrevista',
-          'Retardo óbvio durante a entrevista',
+          'Leve retardo à entrevista',
+          'Retardo óbvio à entrevista',
           'Entrevista difícil',
           'Estupor completo',
         ])),
-        clinItem('Agitação', '', numOpts([
+        hk(9, 'Agitação', '', numOpts([
           'Nenhuma',
           'Inquietude',
           'Brinca com as mãos, com os cabelos etc.',
-          'Mexe-se, não consegue ficar sentado quieto',
+          'Mexe-se, não consegue sentar quieto',
           'Torce as mãos, rói as unhas, puxa os cabelos, morde os lábios',
         ])),
-        clinItem('Ansiedade psíquica', '', numOpts([
+        hk(10, 'Ansiedade psíquica', '', numOpts([
           'Sem dificuldade',
           'Tensão e irritabilidade subjetivas',
           'Preocupação com trivialidades',
           'Atitude apreensiva aparente no rosto ou na fala',
           'Medos expressos sem serem inquiridos',
         ])),
-        clinItem('Ansiedade somática', 'Concomitantes fisiológicos: boca seca, flatulência, indigestão, diarreia, cólicas, eructação; palpitações, cefaleia; hiperventilação, suspiros; frequência urinária; sudorese.', numOpts([
+        hk(11, 'Ansiedade somática', 'Concomitantes fisiológicos de ansiedade, tais como: gastrointestinais (boca seca, flatulência, indigestão, diarreia, cólicas, eructação); cardiovasculares (palpitações, cefaleia); respiratórios (hiperventilação, suspiros); frequência urinária; sudorese.', numOpts([
           'Ausente', 'Leve', 'Moderada', 'Grave', 'Incapacitante',
         ])),
-        clinItem('Sintomas somáticos gastrintestinais', '', numOpts([
+        hk(12, 'Sintomas somáticos gastrintestinais', '', numOpts([
           'Nenhum',
-          'Perda de apetite, mas alimenta-se voluntariamente; sensação de peso no abdome',
-          'Dificuldade de comer se não insistirem; solicita ou exige laxativos ou medicação para sintomas gastrintestinais',
+          'Perda de apetite, mas alimenta-se voluntariamente. Sensações de peso no abdome',
+          'Dificuldade de comer se não insistirem. Solicita ou exige laxativos ou medicações para os intestinos ou para sintomas digestivos',
         ])),
-        clinItem('Sintomas somáticos gerais', '', numOpts([
+        hk(13, 'Sintomas somáticos em geral', '', numOpts([
           'Nenhum',
-          'Peso nos membros, nas costas ou na cabeça; dores nas costas, cefaleia, mialgias; perda de energia e cansaço',
-          'Qualquer sintoma bem caracterizado',
+          'Peso nos membros, nas costas ou na cabeça. Dores nas costas, cefaleia, mialgias. Perda de energia e cansaço',
+          'Qualquer sintoma bem caracterizado e nítido',
         ])),
-        clinItem('Sintomas genitais', 'Perda da libido, distúrbios menstruais.', numOpts(['Ausentes', 'Leves', 'Intensos'])),
-        clinItem('Hipocondria', '', numOpts([
+        hk(14, 'Sintomas genitais', 'Sintomas como: perda da libido, distúrbios menstruais.', numOpts(['Ausentes', 'Leves', 'Intensos'])),
+        hk(15, 'Hipocondria', '', numOpts([
           'Ausente',
           'Auto-observação aumentada (com relação ao corpo)',
           'Preocupação com a saúde',
           'Queixas frequentes, pedidos de ajuda etc.',
           'Ideias delirantes hipocondríacas',
         ])),
-        clinItem('Perda de peso', 'Avaliar pela história.', numOpts([
-          'Sem perda de peso',
-          'Provável perda de peso associada à doença atual',
-          'Perda de peso definida (de acordo com o paciente)',
-        ])),
-        clinItem('Consciência da doença (insight)', '', numOpts([
+        hk('16m', 'Perda de peso — como foi avaliada?', 'Marcar A ou B.', [
+          { v: 1, label: 'A — Pela história clínica' },
+          { v: 2, label: 'B — Pesagem semanal pelo psiquiatra responsável' },
+        ], { label: '16', scored: false }),
+        hk('16a', 'Perda de peso (A — pela história clínica)', '', [
+          ...numOpts(['Sem perda de peso', 'Provável perda de peso associada à moléstia atual', 'Perda de peso definida (de acordo com o paciente)']),
+          { v: 3, label: '3 — Não avaliada' },
+        ], { label: '16A', showIf: (a) => a['16m'] === 1 }),
+        hk('16b', 'Perda de peso (B — avaliada semanalmente)', 'Quando são medidas alterações reais de peso.', [
+          ...numOpts(['Menos de 0,5 kg de perda por semana', 'Mais de 0,5 kg de perda por semana', 'Mais de 1 kg de perda por semana']),
+          { v: 3, label: '3 — Não avaliada' },
+        ], { label: '16B', showIf: (a) => a['16m'] === 2 }),
+        hk(17, 'Consciência', '', numOpts([
           'Reconhece que está deprimido e doente',
-          'Reconhece a doença, mas atribui a causa à má alimentação, ao clima, ao excesso de trabalho, a vírus, à necessidade de repouso etc.',
+          'Reconhece a doença, mas atribui-lhe a causa à má alimentação, ao clima, ao excesso de trabalho, a vírus, à necessidade de repouso etc.',
           'Nega estar doente',
         ])),
+        hk('18a', 'Variação diurna — quando é pior', 'Observar se os sintomas são piores pela manhã ou à tarde. Caso NÃO haja variação, marcar "nenhuma". Este item não entra na soma.', numOpts([
+          'Nenhuma', 'Pior de manhã', 'Pior à tarde',
+        ]), { scored: false }),
+        hk('18b', 'Variação diurna — gravidade', 'Quando presente, marcar a gravidade da variação. Marcar "nenhuma" caso NÃO haja variação.', numOpts([
+          'Nenhuma', 'Leve', 'Grave',
+        ])),
+        hk(19, 'Despersonalização e perda de noção de realidade', 'Tais como: sensações de irrealidade, ideias niilistas.', numOpts([
+          'Ausente', 'Leve', 'Moderadas', 'Graves', 'Incapacitantes',
+        ])),
+        hk(20, 'Sintomas paranoides', '', numOpts([
+          'Nenhum', 'Desconfiança', 'Ideias de referência', 'Delírio de referência e perseguição',
+        ])),
+        hk(21, 'Sintomas obsessivos e compulsivos', '', numOpts(['Nenhum', 'Leves', 'Graves'])),
       ],
     }],
-    isHighlighted: (k, v) => (k === 3 ? v > 0 : v >= 2),
+    isHighlighted: (k, v) => (k === 3 ? v > 0 : k === '16a' || k === '16b' ? v === 1 || v === 2 : k === '18a' ? false : v >= 2),
     score(a) {
-      const total = sum(a, range(1, 17));
+      // "Não avaliada" (3) no item 16 não é somada; 18A não entra no total (nota do PDF)
+      const peso = a['16m'] === 1 ? a['16a'] : a['16m'] === 2 ? a['16b'] : undefined;
+      const p16 = peso === 3 ? 0 : Number(peso) || 0;
+      const total17 = sum(a, range(1, 15)) + p16 + (Number(a[17]) || 0);
+      const total = total17 + sum(a, ['18b', 19, 20, 21]);
       let sev;
-      if (total <= 7) sev = 'Sem depressão / remissão';
-      else if (total <= 16) sev = 'Depressão leve';
-      else if (total <= 23) sev = 'Depressão moderada';
-      else sev = 'Depressão grave';
+      if (total < 7) sev = 'Sem depressão';
+      else if (total <= 17) sev = 'Levemente deprimido';
+      else if (total <= 24) sev = 'Moderadamente deprimido';
+      else sev = 'Gravemente deprimido';
       const alerts = [];
       if (a[3] > 0) alerts.push(`Item 3 (suicídio) pontuado: ${a[3]}. Avaliar risco de suicídio.`);
+      const lines = [`Pontuação total: ${total} / 62 (soma de todos os itens, exceto 18A)`, `HAM-D 17 (itens 1–17): ${total17} / 52`];
+      if (peso === 3) lines.push('Item 16: perda de peso não avaliada (não somada).');
+      if (a['18a'] === 1 || a['18a'] === 2) lines.push(`Variação diurna: pior ${a['18a'] === 1 ? 'de manhã' : 'à tarde'}.`);
       return {
         headline: `${total} — ${sev}`,
-        level: total >= 24 ? 4 : total >= 17 ? 3 : total >= 8 ? 2 : 0,
-        lines: [`Pontuação total: ${total} / 52`],
+        level: total >= 25 ? 4 : total >= 18 ? 3 : total >= 7 ? 2 : 0,
+        lines,
         alerts,
-        legend: '0–7 sem depressão/remissão · 8–16 leve · 17–23 moderada · ≥ 24 grave (os pontos de corte variam entre autores).',
+        legend: '7 a 17 = levemente deprimido · 18 a 24 = moderadamente deprimido · ≥ 25 = gravemente deprimido.',
       };
     },
   };
 
   // ---------------------------------------------------------------- MADRS (Montgomery & Åsberg, 1979)
-  const madrsItem = (title, text, a0, a2, a4, a6) => clinItem(title, text, anchorOpts([[0, a0], [2, a2], [4, a4], [6, a6]]));
+  const madrsItem = (title, text, guide, a0, a2, a4, a6) => Object.assign(clinItem(title, text, anchorOpts([[0, a0], [2, a2], [4, a4], [6, a6]])), guide.length ? { guide } : {});
   const madrs = {
     id: 'madrs',
     rater: 'clinician',
@@ -1374,29 +1403,78 @@
     short: 'MADRS',
     topic: 'Depressão',
     minutes: 15,
-    instructions: 'Avaliar com base na entrevista clínica. Os valores ímpares (1, 3, 5) são intermediários entre as descrições.',
+    instructions: 'Entrevista estruturada desenvolvida por Gary Sachs e Paul Desan com base na entrevista estruturada para a escala de Hamilton (Janet Williams). Os valores ímpares (1, 3, 5) são intermediários entre as descrições.',
     sections: [{
       items: [
-        madrsItem('Tristeza aparente', 'Desânimo, melancolia e desespero (mais que um abatimento passageiro) refletidos na fala, na expressão facial e na postura. Avaliar pela profundidade e pela incapacidade de se animar.',
-          'Sem tristeza', 'Parece desanimado, mas se anima sem dificuldade', 'Parece triste e infeliz a maior parte do tempo', 'Parece extremamente triste o tempo todo; extremamente abatido'),
-        madrsItem('Tristeza relatada', 'Relato de humor deprimido, independentemente de sua expressão exterior: desânimo, abatimento, desamparo e desesperança. Avaliar pela intensidade, duração e influência das circunstâncias sobre o humor.',
-          'Tristeza ocasional, de acordo com as circunstâncias', 'Tristeza ou desânimo, mas se anima sem dificuldade', 'Sentimento difuso de tristeza ou melancolia; o humor ainda é influenciado pelas circunstâncias externas', 'Tristeza, infelicidade ou desânimo contínuo ou invariável'),
-        madrsItem('Tensão interior', 'Desconforto mal definido, irritabilidade, agitação interior, tensão mental chegando ao pânico, pavor ou angústia. Avaliar pela intensidade, frequência, duração e necessidade de ser tranquilizado.',
-          'Calmo; apenas tensão interior passageira', 'Sentimentos ocasionais de irritabilidade e desconforto mal definido', 'Sentimentos contínuos de tensão interior ou pânico intermitente, dominados com alguma dificuldade', 'Pavor ou angústia persistente; pânico avassalador'),
-        madrsItem('Sono reduzido', 'Redução da duração ou da profundidade do sono, comparada ao padrão habitual do paciente quando está bem.',
-          'Dorme como de costume', 'Leve dificuldade para adormecer ou sono ligeiramente reduzido, leve ou agitado', 'Sono reduzido ou interrompido por pelo menos 2 horas', 'Menos de 2 ou 3 horas de sono'),
-        madrsItem('Apetite reduzido', 'Perda de apetite em comparação a quando estava bem. Avaliar pela perda do desejo de comer ou pela necessidade de se forçar a comer.',
-          'Apetite normal ou aumentado', 'Apetite ligeiramente reduzido', 'Sem apetite; a comida não tem sabor', 'Precisa ser persuadido a comer'),
-        madrsItem('Dificuldade de concentração', 'Dificuldade de organizar os pensamentos, até a falta de concentração incapacitante. Avaliar pela intensidade, frequência e grau de incapacidade.',
-          'Sem dificuldade de concentração', 'Dificuldade ocasional de organizar os pensamentos', 'Dificuldade de se concentrar e manter o raciocínio, que reduz a capacidade de ler ou manter uma conversa', 'Incapaz de ler ou conversar sem grande dificuldade'),
-        madrsItem('Lassidão', 'Dificuldade ou lentidão para iniciar e realizar as atividades do dia a dia.',
-          'Quase sem dificuldade para iniciar atividades; sem lentidão', 'Dificuldade para iniciar atividades', 'Dificuldade para iniciar atividades rotineiras simples, realizadas com esforço', 'Lassidão total; incapaz de fazer qualquer coisa sem ajuda'),
-        madrsItem('Incapacidade de sentir', 'Redução subjetiva do interesse pelo ambiente ou por atividades que normalmente dão prazer; capacidade reduzida de reagir com emoção adequada às circunstâncias ou às pessoas.',
-          'Interesse normal pelo ambiente e pelas pessoas', 'Capacidade reduzida de desfrutar dos interesses habituais', 'Perda de interesse pelo ambiente; perda de sentimentos pelos amigos e conhecidos', 'Sente-se emocionalmente paralisado; incapaz de sentir raiva, pesar ou prazer; falta completa, até dolorosa, de sentimentos pelos próximos'),
-        madrsItem('Pensamentos pessimistas', 'Pensamentos de culpa, inferioridade, autorrecriminação, pecado, remorso e ruína.',
-          'Sem pensamentos pessimistas', 'Ideias variáveis de fracasso, autorrecriminação ou autodepreciação', 'Autoacusações persistentes ou ideias definidas, mas ainda racionais, de culpa ou pecado; cada vez mais pessimista em relação ao futuro', 'Delírios de ruína, remorso ou pecado irreparável; autoacusações absurdas e inabaláveis'),
-        madrsItem('Pensamentos suicidas', 'Sentimento de que a vida não vale a pena, de que uma morte natural seria bem-vinda; pensamentos e preparativos suicidas. Tentativas de suicídio, por si só, não devem influenciar a pontuação.',
-          'Aproveita a vida ou a aceita como ela é', 'Cansado de viver; pensamentos suicidas apenas passageiros', 'Provavelmente estaria melhor morto; pensamentos suicidas comuns, suicídio considerado uma possível solução, mas sem planos ou intenção específicos', 'Planos explícitos de suicídio quando houver oportunidade; preparativos ativos para o suicídio'),
+        madrsItem('Tristeza aparente', 'Representando desânimo, tristeza e desespero (mais que um abatimento simples e transitório), refletidos na fala, na expressão facial e na postura. Avalie pela profundidade e incapacidade de alegrar-se.', [],
+          'Nenhuma tristeza', 'Aparentemente abatido, mas anima-se ocasionalmente', 'Parece triste e infeliz o tempo todo', 'Tristeza e desânimo extremos e persistentes'),
+        madrsItem('Tristeza relatada', 'Representa o humor vivenciado, subjetivamente, sem considerar se o mesmo se reflete na aparência ou não. Inclui humor deprimido, desânimo, tristeza e o sentimento de desamparo e desesperança. Avaliar de acordo com a intensidade, duração e extensão com as quais o humor é influenciado pelos eventos. Exaltação do humor é avaliada como zero neste item.', [
+          'Como tem sido seu humor nessa semana que se passou?',
+          'Você tem se sentido para baixo ou deprimido? Triste? Sem esperança?',
+          'Na última semana, com que frequência você (se) sentiu (descrição do paciente)? Todos os dias? O dia inteiro?',
+          'Você tem chorado?',
+          'Você se sente melhor quando coisas agradáveis acontecem? (frequentemente, ocasionalmente, nunca)',
+          'Uma boa piada consegue melhorar seu humor?',
+          'Há alguma coisa que faz você se sentir melhor, mesmo que por alguns momentos?',
+        ],
+          'Tristeza ocasional pode ocorrer em determinadas circunstâncias', 'Sentimento predominante de tristeza, mas anima-se em certas ocasiões', 'Sentimentos persistentes de tristeza ou desesperança. O humor é ainda influenciado por circunstâncias externas', 'Experiência persistente de miséria ou desânimo extremo'),
+        madrsItem('Tensão interior', 'Representando sentimentos de desconforto indefinido, inquietação, agitação interior e tensão mental crescente, chegando até pânico, pavor ou angústia. Avaliar de acordo com intensidade, frequência e duração do grau de reasseguramento necessário.', [
+          'Você tem se sentido especialmente tenso ou nervoso nessa última semana?',
+          'Você tem se preocupado demais com coisas pequenas e não muito importantes com as quais você normalmente não se preocuparia? Se sim: como o quê, por exemplo?',
+          'Com que frequência você tem se sentido tenso ou nervoso?',
+          'Você tem conseguido lidar com essa tensão?',
+          'Você tem tido ataques de pânico?',
+        ],
+          'Tranquilo, somente tensão interior fugaz', 'Sentimentos ocasionais de inquietação e desconforto indefinido', 'Sentimentos contínuos de tensão interna ou de pânico intermitente, em que o paciente só consegue dominar com alguma dificuldade', 'Apreensão ou angústia persistente. Pânico incontrolável'),
+        madrsItem('Sono diminuído', 'Representando a experiência de redução de duração ou profundidade do sono comparadas com o padrão normal próprio do indivíduo quando está bem.', [
+          'Como você tem dormido ultimamente?',
+          'Você tem tido algum problema para conseguir dormir à noite? (logo após você ir para a cama, quanto tempo demora para você conseguir dormir?)',
+          'Em quantas noites nessa semana você teve dificuldade para conseguir dormir?',
+          'Nessa última semana, você tem acordado no meio da noite? Se sim: você levanta da cama? O que você faz? (só vai ao banheiro?) Quando você volta para a cama, consegue dormir logo?',
+          'Seu sono tem sido agitado ou perturbado em algumas noites?',
+          'A que horas você tem acordado de manhã (pela última vez) nessa semana? Se cedo: você acorda com alarme ou espontaneamente?',
+          'A que horas você costumava acordar? (antes de ficar deprimido ou maníaco)',
+          'Você tem dormido duas horas ou mais a menos que o normal? Você dorme pelo menos três horas por noite?',
+        ],
+          'Dorme normalmente', 'Leve dificuldade para adormecer ou sono discretamente reduzido, leve ou interrompido', 'Sono reduzido ou interrompido por, pelo menos, duas horas', 'Menos de duas ou três horas de sono'),
+        madrsItem('Diminuição do apetite', 'Representando o sentimento de perda de apetite quando comparado ao seu normal. Avalie pela perda da vontade de comer ou necessidade de forçar-se a comer.', [
+          'Como tem estado seu apetite nessa semana? E em comparação com seu apetite normal?',
+          'Você teve que se forçar a comer?',
+          'Outras pessoas tiveram que insistir para você se alimentar?',
+        ],
+          'Apetite normal ou aumentado', 'Apetite levemente diminuído', 'Sem apetite. A comida não tem sabor', 'É necessário ser sempre persuadido para comer'),
+        madrsItem('Dificuldade de concentração', 'Representando dificuldades em concluir ou organizar os pensamentos chegando à falta de concentração incapacitante. Avalie de acordo com a intensidade, a frequência e o grau de incapacidade resultante.', [
+          'Você tem tido dificuldade para se concentrar ou organizar seus pensamentos?',
+          'Você tem tido dificuldade para se concentrar durante uma conversa ou enquanto lê?',
+        ],
+          'Sem dificuldade para se concentrar', 'Dificuldades ocasionais em concluir ou organizar os pensamentos', 'Dificuldades para se concentrar e sustentar o pensamento, que reduzem a capacidade para ler ou manter uma conversa', 'Incapaz de ler ou conversar, a não ser com grande dificuldade'),
+        madrsItem('Lassidão', 'Representando a dificuldade ou lentidão para iniciar e realizar atividades rotineiras.', [
+          'Você tem dificuldade para começar a fazer as coisas?',
+          'Você tem dificuldade até para iniciar atividades simples?',
+        ],
+          'Dificilmente apresenta qualquer dificuldade para iniciar atividades. Sem preguiça', 'Dificuldade para iniciar atividades', 'Dificuldade para começar atividades rotineiras simples que são realizadas à custa de esforço', 'Lassidão completa. Incapaz de fazer qualquer coisa sem ajuda'),
+        madrsItem('Incapacidade de sentir', 'Representando a experiência subjetiva de interesse reduzido pelo ambiente ou atividades que são normalmente prazerosas. A capacidade de reagir com emoção apropriada às circunstâncias ou às pessoas está reduzida.', [
+          'Como você tem passado seu tempo nessa semana? (quando não está trabalhando)',
+          'Você sentiu interesse ou ficou interessado em fazer (essas coisas) ou você teve que se esforçar para fazê-las?',
+          'Você parou de fazer coisas que costumava fazer? Se sim: por quê?',
+          'Existe alguma coisa que você espera ou gostaria que acontecesse no futuro? Você tem expectativa de algo no futuro?',
+          'Você perdeu seus sentimentos por amigos e conhecidos?',
+        ],
+          'Interesse normal pelo ambiente e outras pessoas', 'Capacidade reduzida de desfrutar interesses rotineiros', 'Perda de interesse pelo ambiente. Perda de sentimentos pelos amigos e conhecidos', 'A experiência de estar emocionalmente paralisado, incapaz de sentir raiva, pesar ou prazer e uma falta de sentimentos completa ou mesmo dolorosa em relação a parentes próximos ou amigos'),
+        madrsItem('Pensamentos pessimistas', 'Representando pensamentos de culpa, inferioridade, autorreprovação, pecado, remorso e ruína.', [
+          'Você tem sido particularmente crítico de si mesmo? (Você tem se criticado muito?) Achando que fez coisas erradas ou que decepcionou outras pessoas?',
+          'Você tem se sentido culpado por alguma coisa que você fez ou deixou de fazer?',
+          'Você está pessimista em relação ao futuro?',
+          'Com que frequência você se sente assim?',
+        ],
+          'Sem pensamentos pessimistas', 'Ideias flutuantes de falha, autorreprovação ou autodepreciação', 'Autoacusações persistentes ou ideias definidas, mas ainda racionais de culpa ou pecado. Progressivamente pessimista sobre o futuro', 'Delírios de ruína, remorso ou pecado irremediável. Autoacusações que são absurdas e inabaláveis'),
+        madrsItem('Pensamentos suicidas', 'Representando o sentimento de que não vale a pena viver, que uma morte natural seria bem-vinda, pensamentos suicidas e preparativos para suicídio. Tentativas de suicídio por si só não devem influenciar a avaliação.', [
+          'Nessa última semana, você teve pensamentos de que não vale a pena viver ou de que seria melhor para você morrer?',
+          'E pensamentos de se machucar ou de se matar? Se sim: no que você pensou?',
+          'Você chegou a fazer algo para se machucar?',
+          'Com que frequência você pensa em suicídio?',
+        ],
+          'Aprecia a vida ou a aceita como ela é', 'Enfastiado de viver. Pensamentos suicidas transitórios', 'Provavelmente seria melhor morrer. Pensamentos suicidas são frequentes e o suicídio é considerado como uma solução possível, mas sem planos ou intenções específicas', 'Planos explícitos para o suicídio quando houver uma oportunidade. Providência para o suicídio'),
       ],
     }],
     isHighlighted: (k, v) => (k === 10 ? v >= 2 : v >= 4),
@@ -1420,32 +1498,32 @@
   };
 
   // ---------------------------------------------------------------- HAM-A (Hamilton, 1959)
-  const HAMA_OPTS = numOpts(['Ausente', 'Leve', 'Moderado', 'Grave', 'Muito grave / incapacitante']);
+  const HAMA_OPTS = numOpts(['Ausente', 'Leve', 'Moderado', 'Grave', 'Muito grave, incapacitante']);
   const hama = {
     id: 'hama',
     rater: 'clinician',
-    name: 'HAM-A — Escala de Avaliação de Ansiedade de Hamilton',
+    name: 'HAM-A — Escala de Ansiedade de Hamilton',
     short: 'HAM-A',
     topic: 'Ansiedade',
     minutes: 15,
-    instructions: 'Avaliar a intensidade de cada grupo de sintomas com base na entrevista clínica.',
+    instructions: 'Preencha a escala com base em uma entrevista estruturada. Avalie o paciente escolhendo a resposta que melhor descreve o grau em que ele(a) apresenta essas condições.',
     options: HAMA_OPTS,
     sections: [{
       items: [
-        ['Humor ansioso', 'Preocupações, previsão do pior, antecipação temerosa, irritabilidade.'],
-        ['Tensão', 'Sensação de tensão, fadiga, reação de sobressalto, choro fácil, tremores, sensação de inquietude, incapacidade de relaxar.'],
-        ['Medos', 'Do escuro, de estranhos, de ficar sozinho, de animais, do trânsito, de multidões.'],
-        ['Insônia', 'Dificuldade para adormecer, sono interrompido, sono insatisfatório e fadiga ao acordar, sonhos penosos, pesadelos, terrores noturnos.'],
-        ['Dificuldades intelectuais', 'Dificuldade de concentração, falhas de memória.'],
-        ['Humor depressivo', 'Perda de interesse, falta de prazer nos passatempos, depressão, despertar precoce, oscilação do humor durante o dia.'],
-        ['Sintomas somáticos musculares', 'Dores e cansaço muscular, rigidez, contrações musculares (mioclonias), ranger de dentes, voz insegura, aumento do tônus muscular.'],
-        ['Sintomas somáticos sensoriais', 'Zumbidos, visão turva, ondas de calor ou frio, sensação de fraqueza, sensação de formigamento.'],
-        ['Sintomas cardiovasculares', 'Taquicardia, palpitações, dor no peito, latejamento dos vasos, sensação de desmaio, extrassístoles.'],
-        ['Sintomas respiratórios', 'Pressão ou constrição no peito, sensação de sufocação, suspiros, dispneia.'],
-        ['Sintomas gastrintestinais', 'Dificuldade para engolir, flatulência, dor abdominal, queimação, plenitude abdominal, náuseas, vômitos, borborigmos, diarreia ou constipação, perda de peso.'],
-        ['Sintomas geniturinários', 'Micções frequentes, urgência miccional, amenorreia, menorragia, perda da libido, disfunção erétil, ejaculação precoce, anorgasmia.'],
-        ['Sintomas autonômicos', 'Boca seca, rubor, palidez, tendência à sudorese, tonturas, cefaleia tensional, piloereção.'],
-        ['Comportamento na entrevista', 'Tenso, pouco à vontade, inquietação, mãos agitadas, dedos crispados, tremor das mãos, testa franzida, expressão tensa, suspiros ou respiração rápida, palidez, deglutição frequente.'],
+        ['Humor ansioso', 'Preocupações, antecipação do pior, antecipação de medo, irritabilidade.'],
+        ['Tensão', 'Sensação de tensão, fatigabilidade, reação de sobressalto, choro fácil, tremores, sensação de inquietação, incapacidade de relaxar.'],
+        ['Medos', 'De escuro, de estranhos, de ficar sozinho, de animais, de trânsito, de multidões.'],
+        ['Insônia', 'Dificuldade em adormecer, sono interrompido, sono insatisfatório e cansaço ao acordar, sonhos, pesadelos, terrores noturnos.'],
+        ['Distúrbio cognitivo', 'Dificuldade de concentração, memória fraca.'],
+        ['Humor deprimido', 'Perda de interesse, falta de prazer em passatempos, depressão, despertar precoce, oscilação diurna.'],
+        ['Somático (muscular)', 'Dores e desconfortos, espasmos, rigidez, espasmos mioclônicos, ranger de dentes, voz instável, aumento do tônus muscular.'],
+        ['Somático (sensorial)', 'Zumbido, visão turva, ondas de calor e frio, sensação de fraqueza, sensação de formigamento.'],
+        ['Sintomas cardiovasculares', 'Taquicardia, palpitações, dor no peito, pulsação dos vasos, sensação de desmaio, diminuição de batimentos.'],
+        ['Sintomas respiratórios', 'Pressão ou constrição no peito, sensação de sufocamento, suspiros, dispneia.'],
+        ['Sintomas gastrointestinais', 'Dificuldade em engolir, gases, dor abdominal, sensação de queimação, plenitude abdominal, náuseas, vômitos, borborigmos, frouxidão intestinal, perda de peso, constipação.'],
+        ['Sintomas geniturinários', 'Frequência da micção, urgência da micção, amenorreia, menorragia, desenvolvimento de frigidez, ejaculação precoce, perda da libido, impotência.'],
+        ['Sintomas autonômicos', 'Boca seca, rubor, palidez, tendência a suar, vertigem, cefaleia tensional, arrepiar os cabelos.'],
+        ['Ansiedade na entrevista', 'Inquietação, andar de um lado para o outro, tremor das mãos, testa franzida, rosto tenso, suspiros ou respiração rápida, palidez facial, deglutição, etc.'],
       ].map(([title, text]) => ({ title, text })),
     }],
     score(a) {
@@ -1468,99 +1546,98 @@
     },
   };
 
-  // ---------------------------------------------------------------- YMRS (Young et al., 1978)
+  // ---------------------------------------------------------------- YMRS / EAM (Young et al., 1978; versão brasileira de Vilela et al., 2005)
+  const NA_X = { v: 'x', label: 'X — Não avaliado' };
+  const ymrsItem = (title, def, questions, pairs) => ({
+    title, options: [...pairs.map(([v, t]) => ({ v, label: `${v} — ${t}` })), NA_X],
+    guideTitle: questions.length ? 'Definição e perguntas-guia' : 'Definição (preenchido pela observação direta)',
+    guide: [def, ...questions],
+  });
   const ymrs = {
     id: 'ymrs',
     rater: 'clinician',
-    name: 'YMRS — Escala de Avaliação de Mania de Young',
+    name: 'YMRS — Escala de Avaliação de Mania de Young (EAM)',
     short: 'YMRS',
     topic: 'Mania',
-    minutes: 15,
-    instructions: 'Avaliar com base no relato do paciente sobre as últimas 48 horas e na observação durante a entrevista. Os itens 5, 6, 8 e 9 têm peso dobrado (0–8).',
+    minutes: 20,
+    instructions: 'Versão brasileira de Vilela et al. (2005). Julgar as condições do paciente no momento da entrevista, a partir do seu relato, mas privilegiando a observação direta; considerar relatos das últimas 48 h (insônia, agressividade, agitação, irritabilidade, comportamento sexual). Pontuar só após o término da entrevista. Basta um dos aspectos descritos numa gradação para marcá-la; considerar a alteração que permeia a maior parte da entrevista. Os itens 7, 9 e 10 são preenchidos exclusivamente pela observação direta.',
     sections: [{
       items: [
-        clinItem('Humor e afeto elevados', '', numOpts([
-          'Ausente',
-          'Humor ou afeto discreta ou possivelmente aumentados, quando questionado',
-          'Relato subjetivo de elevação clara do humor; otimista, autoconfiante, alegre; afeto apropriado ao conteúdo do pensamento',
-          'Afeto elevado ou inapropriado ao conteúdo do pensamento; jocoso',
-          'Eufórico; risos inadequados; canta',
-        ])),
-        clinItem('Atividade motora — energia aumentada', '', numOpts([
-          'Ausente',
-          'Relato subjetivo de aumento da energia ou da atividade motora',
-          'Animado; gestos aumentados',
-          'Energia excessiva; às vezes hiperativo; inquieto (mas pode ser acalmado)',
-          'Excitação motora; hiperatividade contínua (não pode ser acalmado)',
-        ])),
-        clinItem('Interesse sexual', '', numOpts([
-          'Normal; sem aumento',
-          'Discreta ou possivelmente aumentado',
-          'Aumento subjetivo claro, quando questionado',
-          'Conteúdo sexual espontâneo; discurso centrado em temas sexuais; relata hipersexualidade',
-          'Comportamento sexual explícito (com pacientes, equipe ou entrevistador)',
-        ])),
-        clinItem('Sono', '', numOpts([
-          'Não relata diminuição do sono',
-          'Dorme até 1 hora a menos que o habitual',
-          'Dorme mais de 1 hora a menos que o habitual',
-          'Relata diminuição da necessidade de sono',
-          'Nega necessidade de sono',
-        ])),
-        clinItem('Irritabilidade', '', anchorOpts([
-          [0, 'Ausente'],
-          [2, 'Subjetivamente aumentada'],
-          [4, 'Irritável em alguns momentos da entrevista; episódios recentes de raiva ou irritação'],
-          [6, 'Irritável durante a maior parte da entrevista; ríspido e lacônico o tempo todo'],
-          [8, 'Hostil, não cooperativo; entrevista impossível'],
-        ], 2)),
-        clinItem('Fala (velocidade e quantidade)', '', anchorOpts([
-          [0, 'Sem aumento'],
-          [2, 'Sente-se mais falante que o habitual'],
-          [4, 'Aumento da velocidade ou da quantidade da fala em alguns momentos; prolixo às vezes'],
-          [6, 'Fala pressionada; aumento constante da velocidade e quantidade; difícil de interromper'],
-          [8, 'Fala pressionada, ininterruptível, contínua'],
-        ], 2)),
-        clinItem('Linguagem — distúrbio do pensamento', '', numOpts([
-          'Ausente',
-          'Circunstancial; discreta distraibilidade; pensamentos rápidos',
-          'Distraibilidade; perde o objetivo do pensamento; muda de assunto com frequência; pensamentos acelerados',
-          'Fuga de ideias; tangencialidade; difícil de acompanhar; rimas, ecolalia',
-          'Incoerência; comunicação impossível',
-        ])),
-        clinItem('Conteúdo do pensamento', '', anchorOpts([
-          [0, 'Normal'],
-          [2, 'Planos questionáveis; novos interesses'],
-          [4, 'Projeto(s) especial(is); hiper-religioso'],
-          [6, 'Ideias de grandeza ou paranoides; ideias de referência'],
-          [8, 'Delírios; alucinações'],
-        ], 2)),
-        clinItem('Comportamento disruptivo-agressivo', '', anchorOpts([
-          [0, 'Ausente; cooperativo'],
-          [2, 'Sarcástico; às vezes fala alto; defensivo'],
-          [4, 'Exigente; faz ameaças no ambiente'],
-          [6, 'Ameaça o entrevistador; grita; entrevista difícil'],
-          [8, 'Agressivo; destrutivo; entrevista impossível'],
-        ], 2)),
-        clinItem('Aparência', '', numOpts([
-          'Arrumado e vestido apropriadamente',
-          'Ligeiramente descuidado',
-          'Malcuidado; moderadamente desarrumado; vestido em excesso',
-          'Desarrumado; parcialmente vestido; maquiagem extravagante',
-          'Completamente descuidado; com muitos adornos; roupas bizarras',
-        ])),
-        clinItem('Insight (crítica)', '', numOpts([
-          'Presente; admite a doença; concorda com a necessidade de tratamento',
-          'Admite possível doença',
-          'Admite alteração do comportamento, mas nega a doença',
-          'Admite possível alteração do comportamento, mas nega a doença',
-          'Nega qualquer alteração do comportamento',
-        ])),
+        ymrsItem('Humor e afeto elevados',
+          'Sensação difusa e prolongada, subjetivamente experimentada e relatada pelo indivíduo, caracterizada por sensação de bem-estar, alegria, otimismo, confiança e ânimo. Pode haver um afeto expansivo, ou seja, uma expressão dos sentimentos exagerada ou sem limites, associada a intensa relação com sentimentos de grandeza (euforia). O humor pode ou não ser congruente ao conteúdo do pensamento.',
+          ['Ultimamente, como você se sente? Como tem estado o seu humor (alegre, triste, irritável?) (Se deprimido: você acredita que pode melhorar?)',
+            'Como este sentimento tem afetado o seu dia a dia? (Você está mais alegre [confiante ou otimista] que o habitual? Ultimamente, você está tão bem ou alegre que as outras pessoas acham que você não está no seu normal? Você está tão alegre que isto lhe trouxe problemas?) [OBSERVAR]'],
+          [[0, 'Ausência de elevação do humor ou afeto'], [1, 'Humor ou afeto discreta ou possivelmente aumentados, quando questionado'],
+            [2, 'Relato subjetivo de elevação clara do humor; mostra-se otimista, autoconfiante, alegre; afeto apropriado ao conteúdo do pensamento'],
+            [3, 'Afeto elevado ou inapropriado ao conteúdo do pensamento; jocoso'], [4, 'Eufórico; risos inadequados, cantando']]),
+        ymrsItem('Atividade motora — energia aumentada',
+          'Psicomotricidade e expressão corporal apresentada pelo paciente, incluindo a sua capacidade em controlá-la, variando desde um grau de normalidade até um estado de agitação, com atividade motora sem finalidade, não influenciada por estímulos externos. Compreende ainda o relato subjetivo do paciente quanto à sensação de energia, ou seja, capacidade de produzir e agir.',
+          ['Ultimamente, você tem se sentido mais disposto ou animado que o habitual? Você está se sentindo com muita energia? Sente-se inquieto ou agitado? Você sente vontade de fazer várias coisas ao mesmo tempo? [OBSERVAR e confrontar se necessário]'],
+          [[0, 'Ausente'], [1, 'Relato subjetivo de aumento da energia ou atividade motora'], [2, 'Apresenta-se animado ou com gestos aumentados'],
+            [3, 'Energia excessiva; às vezes hiperativo; inquieto (mas pode ser acalmado)'], [4, 'Excitação motora; hiperatividade contínua (não pode ser acalmado)']]),
+        ymrsItem('Interesse sexual',
+          'Ideias e/ou impulsos persistentes relacionados a questões sexuais, incluindo a capacidade do paciente em controlá-los. Pode restringir-se a pensamentos e desejos não concretizados, em geral verbalizados apenas após solicitação, podendo chegar até a um comportamento sexual frenético e desenfreado, sem qualquer controle ou crítica quanto a riscos e normas morais.',
+          ['Você tem pensado muito em sexo? Tem tido algum tipo de comportamento sexual que não era habitual antes, ou que tem causado problemas com as outras pessoas? (Você tem estado muito “paquerador”? Alguém reclamou de algo que você tenha feito neste sentido? Alguém reclamou do seu comportamento sexual?) [OBSERVAR e confrontar se necessário]'],
+          [[0, 'Normal; sem aumento'], [1, 'Discreta ou possivelmente aumentado'], [2, 'Descreve aumento subjetivo, quando questionado'],
+            [3, 'Conteúdo sexual espontâneo; discurso centrado em questões sexuais; autorrelato de hipersexualidade'],
+            [4, 'Relato confirmado ou observação direta de comportamento explicitamente sexualizado, pelo entrevistador ou outras pessoas']]),
+        ymrsItem('Sono',
+          'Redução ou falta da capacidade de dormir, e/ou redução ou falta de necessidade de dormir, para sentir-se bem-disposto e ativo.',
+          ['Ultimamente, você tem sentido dificuldade para dormir? Quantas horas à noite você tem dormido? Quantas horas você normalmente costuma dormir? (Quantas horas a menos você tem dormido?)',
+            'Ultimamente, você precisa de menos horas de sono para se sentir descansado e bem-disposto? [Confrontar se necessário]'],
+          [[0, 'Não relata diminuição do sono'], [1, 'Dorme menos que a quantidade normal, cerca de 1 hora a menos do que o seu habitual'],
+            [2, 'Dorme menos que a quantidade normal, mais que 1 hora a menos do que o seu habitual'], [3, 'Relata diminuição da necessidade de sono'], [4, 'Nega necessidade de sono']]),
+        ymrsItem('Irritabilidade',
+          'Predisposição afetiva para sentimentos/emoções como raiva ou mau humor, apresentados pelo paciente frente a estímulos externos. Inclui baixo limiar à frustração, com reações de ira exagerada, podendo chegar a um estado constante de comportamento desafiador, querelante e hostil.',
+          ['Nos últimos dias você está impaciente ou irritável com as outras pessoas? (As pessoas têm deixado você nervoso?)',
+            'Você está tão irritado [ou nervoso] que começa a brigar com as pessoas ou a gritar com elas? (Conseguiu manter o controle? Tolerou as provocações? Chegou a agredir alguém ou a quebrar objetos?) [OBSERVAR e confrontar se necessário]'],
+          [[0, 'Ausente'], [2, 'Subjetivamente aumentada'], [4, 'Irritável em alguns momentos durante a entrevista; episódios recentes (nas últimas 24 horas) de ira ou irritação na enfermaria'],
+            [6, 'Irritável durante a maior parte da entrevista; ríspido e lacônico o tempo todo'], [8, 'Hostil; não cooperativo; entrevista impossível']]),
+        ymrsItem('Fala (velocidade e quantidade)',
+          'Velocidade e quantidade do discurso verbal apresentado pelo paciente. Inclui sua capacidade de percebê-lo e controlá-lo, por exemplo, frente a solicitações para que permaneça em silêncio ou permita que o entrevistador fale.',
+          ['Ultimamente, você está mais falante que o normal? As pessoas falam que você está muito falante ou mais falante que o habitual? (As pessoas têm dificuldade de entender ou interromper você? As pessoas têm dificuldades em conversar com você?) [OBSERVAR]'],
+          [[0, 'Sem aumento'], [2, 'Percebe-se mais falante do que o seu habitual'],
+            [4, 'Aumento da velocidade ou quantidade da fala em alguns momentos; verborreico, às vezes (com solicitação, consegue-se interromper a fala)'],
+            [6, 'Quantidade e velocidade constantemente aumentadas; dificuldade para ser interrompido (não atende a solicitações; fala junto com o entrevistador)'],
+            [8, 'Fala pressionada, ininterruptível, contínua (ignora a solicitação do entrevistador)']]),
+        ymrsItem('Linguagem — distúrbio do pensamento',
+          'Alterações da forma do pensamento, avaliadas pelas construções verbais emitidas pelo paciente. Circunstancialidade: fala indireta que demora para atingir o ponto desejado, mas eventualmente chega ao objetivo final. Tangencialidade: o paciente nunca chega do ponto inicial ao objetivo final desejado. Fuga de ideias: verbalizações rápidas e contínuas, ou jogos de palavras, com constante mudança de uma ideia para outra. Ecolalia consonante: repetição automática de palavras ou frases com efeito sonoro de rima. Incoerência: fala ou pensamento essencialmente incompreensíveis aos outros.',
+          [],
+          [[0, 'Sem alterações'], [1, 'Circunstancial; pensamentos rápidos'], [2, 'Perde objetivos do pensamento; muda de assuntos frequentemente; pensamentos muito acelerados'],
+            [3, 'Fuga de ideias; tangencialidade; dificuldade para acompanhar o pensamento; ecolalia consonante'], [4, 'Incoerência; comunicação impossível']]),
+        ymrsItem('Conteúdo',
+          'Ideias e crenças apresentadas pelo paciente, variando de ideias novas e/ou incomuns, ideação supervalorizada (crença falsa, intensamente arraigada, porém suscetível à argumentação racional), a delírios (crenças falsas que não podem ser corrigidas pela argumentação). Conteúdos comuns: ideias místicas, paranoides, de grandeza e de referência.',
+          ['Ultimamente, você tem tido pensamentos diferentes ou estranhos, ou ideias ou planos que antes não passavam pela sua cabeça? Quais seus planos para o futuro? (O que você tem vontade de fazer?)',
+            'Nos últimos dias você tem se sentido com algum talento ou habilidade que a maioria das pessoas não tem? (Como você sabe disso?) Você acha que as pessoas têm inveja de você? Você acredita que tem alguma coisa importante para fazer no mundo? Você se considera famoso? Você tem alguma relação especial com alguém importante ou famoso?',
+            'Você tem a impressão de que as outras pessoas estão falando ou rindo de você? (De que forma você percebe isso?) Você acha que tem alguém com más intenções contra você ou se esforçando para lhe causar problemas? (Quem? Por quê? Como você sabe disso?)',
+            'Você acredita que alguém ou alguma coisa fora de você esteja controlando seus pensamentos ou suas ações contra sua vontade? Você tem a impressão de que o rádio ou a televisão mandam mensagens para você? Você sente que alguma coisa incomum está acontecendo ou para acontecer? Você sente que tem alguma coisa incomum acontecendo no seu corpo ou cabeça?'],
+          [[0, 'Normal'], [2, 'Novos interesses e planos compatíveis com a condição sociocultural do paciente, mas questionáveis'],
+            [4, 'Projetos especiais totalmente incompatíveis com a condição socioeconômica do paciente; hiper-religioso'], [6, 'Ideias supervalorizadas'], [8, 'Delírios']]),
+        ymrsItem('Comportamento disruptivo agressivo',
+          'Atitude e respostas do paciente ao entrevistador e à situação da entrevista. O paciente pode apresentar-se desconfiado ou irônico e sarcástico, mas ainda assim respondendo aos questionamentos, ou então não cooperativo e francamente agressivo, inviabilizando a entrevista.',
+          [],
+          [[0, 'Ausente, cooperativo'], [2, 'Sarcástico; barulhento, às vezes, desconfiado'], [4, 'Ameaça o entrevistador; gritando; entrevista dificultada'], [6, 'Agressivo; destrutivo; entrevista impossível']]),
+        ymrsItem('Aparência',
+          'Apresentação física do paciente, incluindo aspectos de higiene, asseio e modo de vestir-se.',
+          [],
+          [[0, 'Arrumado e vestido apropriadamente'], [1, 'Descuidado minimamente; adornos ou roupas minimamente inadequados ou exagerados'],
+            [2, 'Precariamente asseado; despenteado moderadamente; vestido com exagero'], [3, 'Desgrenhado; vestido parcialmente; maquiagem extravagante'],
+            [4, 'Completamente descuidado; com muitos adornos e adereços; roupas bizarras']]),
+        ymrsItem('Insight (discernimento)',
+          'Grau de consciência e compreensão do paciente quanto ao fato de estar doente. Varia de um entendimento adequado (afetivo e intelectual), passando por concordância apenas frente à argumentação, até a negação total da enfermidade, referindo estar em seu comportamento normal e não necessitando de qualquer tratamento.',
+          ['Quanto tempo faz que você está aqui? Conte-me por que motivo você foi internado [ou veio à consulta]. Quando isso começou? O que aconteceu depois?',
+            'O seu comportamento [jeito de agir ou de ser] tem sido diferente ultimamente? (Como?) (Você está doente? Quais são os sintomas da sua doença? Tem algum problema na cabeça? Você precisa de tratamento? Precisa tomar remédios?) [Confrontar se necessário]'],
+          [[0, 'Insight presente: espontaneamente refere estar doente e concorda com a necessidade de tratamento'],
+            [1, 'Insight duvidoso: com argumentação, admite possível doença e necessidade de tratamento'],
+            [2, 'Insight prejudicado: espontaneamente admite alteração comportamental, mas não a relaciona com a doença, ou discorda da necessidade de tratamento'],
+            [3, 'Insight ausente: com argumentação, admite de forma vaga alteração comportamental, mas não a relaciona com a doença e discorda da necessidade de tratamento'],
+            [4, 'Insight ausente: nega a doença, qualquer alteração comportamental e necessidade de tratamento']]),
       ],
     }],
-    isHighlighted: (k, v) => ([5, 6, 8, 9].includes(k) ? v >= 4 : v >= 2),
+    isHighlighted: (k, v) => v !== 'x' && ([5, 6, 8, 9].includes(k) ? v >= 4 : v >= 2),
     score(a) {
       const total = sum(a, range(1, 11));
+      const naoAval = range(1, 11).filter((n) => a[n] === 'x').length;
       let sev;
       if (total <= 12) sev = 'Sem mania / eutimia';
       else if (total <= 19) sev = 'Sintomas maniformes leves (hipomania)';
@@ -1569,7 +1646,7 @@
       return {
         headline: `${total} — ${sev}`,
         level: total >= 26 ? 4 : total >= 20 ? 3 : total >= 13 ? 2 : 0,
-        lines: [`Pontuação total: ${total} / 60`],
+        lines: [`Pontuação total: ${total} / 58`, ...(naoAval ? [`${naoAval} item(ns) não avaliado(s) — o total pode estar subestimado.`] : [])],
         alerts: [],
         legend: '≤ 12 eutimia/remissão · 13–19 leve · 20–25 moderada · ≥ 26 grave (os pontos de corte variam entre autores).',
       };
@@ -1732,17 +1809,18 @@
   const snap4 = {
     id: 'snap4',
     forParents: true,
-    name: 'SNAP-IV — Questionário para TDAH e TOD (infantil)',
+    name: 'SNAP-IV — Questionário para TDAH (infantil)',
     short: 'SNAP-IV (infantil)',
-    topic: 'Infantil · TDAH e TOD — respondido por pais ou professores',
-    minutes: 5,
+    topic: 'Infantil · TDAH — respondido por pais ou professores',
+    minutes: 4,
     instructions:
-      'Questionário sobre a criança ou o adolescente, para ser respondido pelos pais ou pelo professor. ' +
-      'Para cada item, escolha a opção que melhor descreve a criança/adolescente.',
+      'Questionário sobre a criança ou o adolescente, para ser respondido pelos pais ou pelo professor, construído a partir dos sintomas do DSM-IV ' +
+      '(tradução validada pelo GEDA/UFRJ e pelo Serviço de Psiquiatria da Infância e Adolescência da UFRGS). ' +
+      'Para cada item, marque a opção que melhor descreve a criança/adolescente.',
     options: ['Nem um pouco', 'Só um pouco', 'Bastante', 'Demais'].map((label, v) => ({ v, label })),
     sections: [
       {
-        title: 'Desatenção',
+        title: 'Itens 1 a 9',
         items: [
           'Não consegue prestar muita atenção a detalhes ou comete erros por descuido nos trabalhos da escola ou tarefas',
           'Tem dificuldade de manter a atenção em tarefas ou atividades de lazer',
@@ -1750,36 +1828,23 @@
           'Não segue instruções até o fim e não termina deveres de escola, tarefas ou obrigações',
           'Tem dificuldade para organizar tarefas e atividades',
           'Evita, não gosta ou se envolve contra a vontade em tarefas que exigem esforço mental prolongado',
-          'Perde coisas necessárias para atividades (por exemplo: brinquedos, deveres da escola, lápis ou livros)',
+          'Perde coisas necessárias para atividades (p. ex.: brinquedos, deveres da escola, lápis ou livros)',
           'Distrai-se com estímulos externos',
           'É esquecido em atividades do dia a dia',
         ].map((t) => ({ text: t })),
       },
       {
-        title: 'Hiperatividade / impulsividade',
+        title: 'Itens 10 a 18',
         items: [
-          'Mexe com as mãos ou os pés ou se remexe na cadeira',
+          'Mexe com as mãos ou pés ou se remexe na cadeira',
           'Sai do lugar na sala de aula ou em outras situações em que se espera que fique sentado',
-          'Corre de um lado para outro ou sobe demais nas coisas em situações em que isso é inapropriado',
+          'Corre de um lado para outro ou sobe demais nas coisas em situações em que isto é inapropriado',
           'Tem dificuldade em brincar ou envolver-se em atividades de lazer de forma calma',
-          'Não para ou frequentemente está "a mil por hora"',
+          'Não para ou frequentemente está a “mil por hora”',
           'Fala em excesso',
-          'Responde às perguntas de forma precipitada, antes de elas terem sido terminadas',
+          'Responde às perguntas de forma precipitada antes de elas terem sido terminadas',
           'Tem dificuldade de esperar sua vez',
-          'Interrompe os outros ou se intromete (por exemplo: mete-se nas conversas ou jogos)',
-        ].map((t) => ({ text: t })),
-      },
-      {
-        title: 'Oposição e desafio',
-        items: [
-          'Descontrola-se',
-          'Discute com adultos',
-          'Desafia ativamente ou se recusa a seguir pedidos ou regras de adultos',
-          'Faz coisas de propósito que incomodam outras pessoas',
-          'Culpa os outros pelos seus erros ou mau comportamento',
-          'É irritável ou facilmente incomodado pelos outros',
-          'É zangado e ressentido',
-          'É maldoso ou vingativo',
+          'Interrompe os outros ou se intromete (por exemplo: intromete-se nas conversas, jogos etc.)',
         ].map((t) => ({ text: t })),
       },
     ],
@@ -1787,21 +1852,17 @@
       const cnt = (ns) => ns.filter((n) => a[n] >= 2).length;
       const des = cnt(range(1, 9));
       const hip = cnt(range(10, 18));
-      const tod = cnt(range(19, 26));
-      const mean = (ns) => (sum(a, ns) / ns.length).toFixed(2).replace('.', ',');
       const tdah = des >= 6 || hip >= 6;
-      const tipo = des >= 6 && hip >= 6 ? 'combinado' : des >= 6 ? 'predominantemente desatento' : 'predominantemente hiperativo/impulsivo';
-      const headline = (tdah ? `Sintomas sugestivos de TDAH (${tipo})` : 'Abaixo do ponto de corte para TDAH') + (tod >= 4 ? ' · sugestivo de TOD' : '');
+      const tipo = des >= 6 && hip >= 6 ? 'desatenção e hiperatividade/impulsividade' : des >= 6 ? 'desatenção' : 'hiperatividade/impulsividade';
       return {
-        headline,
-        level: tdah && tod >= 4 ? 3 : tdah || tod >= 4 ? 3 : des >= 4 || hip >= 4 ? 2 : 0,
+        headline: tdah ? `Mais sintomas de ${tipo} que o esperado` : 'Abaixo do ponto de corte (critério A)',
+        level: tdah ? 3 : des >= 4 || hip >= 4 ? 2 : 0,
         lines: [
-          `Desatenção (1–9): ${des} de 9 itens "bastante" ou "demais" (média ${mean(range(1, 9))})`,
-          `Hiperatividade/impulsividade (10–18): ${hip} de 9 itens "bastante" ou "demais" (média ${mean(range(10, 18))})`,
-          `Oposição e desafio (19–26): ${tod} de 8 itens "bastante" ou "demais" (média ${mean(range(19, 26))})`,
+          `Itens 1–9 (desatenção): ${des} de 9 marcados como “bastante” ou “demais”`,
+          `Itens 10–18 (hiperatividade/impulsividade): ${hip} de 9 marcados como “bastante” ou “demais”`,
         ],
         alerts: [],
-        legend: '≥ 6 itens "bastante/demais" em desatenção e/ou hiperatividade: mais sintomas que o esperado (sugestivo de TDAH). ≥ 4 em oposição/desafio: sugestivo de TOD. O diagnóstico exige avaliação clínica, sintomas em mais de um ambiente e prejuízo.',
+        legend: '≥ 6 itens “bastante/demais” nos itens 1–9 = mais sintomas de desatenção que o esperado; ≥ 6 nos itens 10–18 = mais sintomas de hiperatividade/impulsividade. O SNAP-IV avalia apenas o critério A; o diagnóstico exige também início precoce, prejuízo em ≥ 2 contextos, prejuízo evidente e exclusão de outras causas.',
       };
     },
   };
@@ -1818,33 +1879,33 @@
     topic: 'Infantil · Rastreio de autismo (16–30 meses) — respondido pelos pais',
     minutes: 5,
     instructions:
-      'Por favor, responda às questões abaixo sobre o seu filho. Pense em como o seu filho geralmente se comporta. ' +
-      'Se você viu o seu filho apresentar o comportamento descrito poucas vezes, ou seja, se não é um comportamento frequente, responda "Não". ' +
-      'Responda "Sim" ou "Não" para todas as questões.',
+      'Por favor, responda a estas questões sobre a sua criança. Lembre-se de como a sua criança se comporta habitualmente. ' +
+      'Se o comportamento foi observado algumas vezes, mas ela habitualmente não o faz, então por favor responda "Não". ' +
+      'Por favor, responda "Sim" ou "Não" para cada questão. Muito obrigado.',
     options: SIM_NAO,
     sections: [
       {
         items: [
-          'Se você apontar para qualquer coisa do outro lado do cômodo, o seu filho olha para o que você está apontando? (Por exemplo, se você apontar para um brinquedo ou um animal, o seu filho olha para o brinquedo ou para o animal?)',
-          'Alguma vez você já se perguntou se o seu filho pode ser surdo?',
-          'O seu filho brinca de faz de conta? (Por exemplo, finge que está bebendo em um copo vazio, finge que está falando ao telefone ou finge que está dando comida a uma boneca ou a um bichinho de pelúcia?)',
-          'O seu filho gosta de subir nas coisas? (Por exemplo, móveis, brinquedos de parque ou escadas)',
-          'O seu filho faz movimentos estranhos com os dedos perto dos olhos? (Por exemplo, mexe os dedos em frente aos olhos e fica olhando para eles?)',
-          'O seu filho aponta com o dedo para pedir algo ou para conseguir ajuda? (Por exemplo, aponta para um biscoito ou brinquedo fora do alcance dele?)',
-          'O seu filho aponta com o dedo para mostrar algo interessante para você? (Por exemplo, aponta para um avião no céu ou um caminhão grande na rua)',
-          'O seu filho se interessa por outras crianças? (Por exemplo, olha para outras crianças, sorri para elas ou se aproxima delas?)',
-          'O seu filho traz coisas para mostrar para você ou as segura para que você as veja — não para conseguir ajuda, mas apenas para compartilhar? (Por exemplo, mostra uma flor, um bichinho de pelúcia ou um caminhão de brinquedo)',
-          'O seu filho responde quando você o chama pelo nome? (Por exemplo, olha para você, fala ou balbucia, ou para o que está fazendo quando você o chama pelo nome?)',
-          'Quando você sorri para o seu filho, ele sorri de volta para você?',
-          'O seu filho fica muito incomodado com barulhos do dia a dia? (Por exemplo, grita ou chora ao ouvir barulhos como o do liquidificador ou de música alta?)',
-          'O seu filho anda?',
-          'O seu filho olha nos seus olhos quando você está falando ou brincando com ele, ou vestindo a roupa dele?',
-          'O seu filho tenta imitar o que você faz? (Por exemplo, quando você dá tchau, bate palmas ou joga um beijo, ele repete o que você faz?)',
-          'Quando você vira a cabeça para olhar para alguma coisa, o seu filho olha ao redor para ver o que você está olhando?',
-          'O seu filho tenta fazer você olhar para ele? (Por exemplo, olha para você para ser elogiado ou aplaudido, ou diz "olha, mãe!")',
-          'O seu filho compreende quando você pede para ele fazer alguma coisa? (Por exemplo, sem você apontar, ele entende quando você pede "coloca o copo na mesa" ou "liga a televisão"?)',
-          'Quando acontece algo novo, o seu filho olha para o seu rosto para ver como você se sente sobre o que aconteceu? (Por exemplo, se ele ouve um barulho estranho, vê algo engraçado ou um brinquedo novo, ele olha para o seu rosto?)',
-          'O seu filho gosta de atividades de movimento? (Por exemplo, ser balançado ou pular nos seus joelhos)',
+          'Se você apontar para qualquer coisa do outro lado da sala, a sua criança olha para o que você está apontando? (Por exemplo: se você aponta para um brinquedo ou um animal, a criança olha para o brinquedo ou animal?)',
+          'Você já se perguntou alguma vez se a sua criança poderia ser surda?',
+          'A sua criança brinca de faz de conta? (Por exemplo, fingindo que está bebendo de um copo vazio, falando ao telefone ou fingindo que dá papinha a uma boneca ou a um bichinho de pelúcia?)',
+          'A sua criança gosta de subir nas coisas? (Por exemplo: móveis, escorregadores do parquinho ou escadas?)',
+          'A sua criança faz movimentos incomuns com os dedos perto dos olhos? (Por exemplo, abana os dedos perto dos olhos)',
+          'A sua criança aponta com um dedo para pedir algo ou para conseguir ajuda? (Por exemplo, aponta para um alimento ou brinquedo que está fora do seu alcance)',
+          'A sua criança aponta com um dedo para mostrar a você algo interessante? (Por exemplo, aponta para um avião no céu ou um caminhão grande na rua)',
+          'A sua criança se interessa por outras crianças? (Por exemplo, a sua criança observa outras crianças, sorri para elas ou se aproxima delas?)',
+          'A sua criança mostra coisas a você trazendo-as até você ou levantando-as para que você as veja — não para obter ajuda, mas apenas para compartilhar? (Por exemplo, mostra uma flor, um bichinho de pelúcia ou um caminhão de brinquedo)',
+          'A sua criança responde quando você a chama pelo nome? (Por exemplo, olha, fala ou balbucia, ou para o que está fazendo quando você a chama pelo nome)',
+          'Quando você sorri para a sua criança, ela sorri de volta para você?',
+          'A sua criança fica incomodada com os ruídos do dia a dia? (Por exemplo, a sua criança grita ou chora com ruídos como aspirador de pó ou música alta?)',
+          'A sua criança já anda?',
+          'A sua criança olha você nos olhos quando você fala com ela, brinca com ela ou a veste?',
+          'A sua criança tenta imitar aquilo que você faz? (Por exemplo, dá tchau, bate palmas ou faz sons engraçados quando você os faz?)',
+          'Se você virar a cabeça para olhar para alguma coisa, a sua criança olha em volta para ver o que você está olhando?',
+          'A sua criança tenta fazer você olhar para ela? (Por exemplo, a sua criança olha para você esperando um elogio ou diz “olha” ou “olha para mim”?)',
+          'A sua criança compreende quando você diz para ela fazer alguma coisa? (Por exemplo, sem você apontar, ela consegue compreender “põe o livro na cadeira” ou “me traz o cobertor”?)',
+          'Quando acontece alguma coisa nova, a sua criança olha para o seu rosto para ver a sua reação? (Por exemplo, se ela ouve um ruído estranho ou engraçado, ou vê um brinquedo novo, ela olha para o seu rosto?)',
+          'A sua criança gosta de atividades com movimento? (Por exemplo, ser embalada ou balançada no seu joelho?)',
         ].map((t) => ({ text: t })),
       },
     ],
@@ -1854,14 +1915,14 @@
       const n = risk.length;
       let cls;
       if (n <= 2) cls = 'Baixo risco';
-      else if (n <= 7) cls = 'Risco médio — aplicar a Entrevista de Seguimento (M-CHAT-R/F)';
+      else if (n <= 7) cls = 'Risco moderado — aplicar a Entrevista de Seguimento (M-CHAT-R/F)';
       else cls = 'Alto risco — encaminhar para avaliação diagnóstica e intervenção precoce';
       return {
         headline: `${n} — ${cls}`,
         level: n >= 8 ? 4 : n >= 3 ? 3 : 0,
         lines: [`Respostas de risco: ${n} de 20${n ? ` (itens ${risk.join(', ')})` : ''}`],
         alerts: [],
-        legend: '0–2 baixo risco (repetir aos 24 meses se < 24 meses) · 3–7 risco médio: Entrevista de Seguimento; se ≥ 2 itens persistirem, rastreio positivo · 8–20 alto risco: encaminhar sem necessidade de seguimento. Risco = "Não", exceto nos itens 2, 5 e 12 (risco = "Sim").',
+        legend: '0–2 baixo risco (se < 24 meses, repetir aos 24 meses) · 3–7 risco moderado: aplicar a Entrevista de Seguimento; se a cotação continuar ≥ 2, rastreio positivo (encaminhar para avaliação diagnóstica e intervenção precoce); 0–1, negativo · 8–20 alto risco: é aceitável prescindir da Entrevista de Seguimento e encaminhar. Risco = "Não", exceto nos itens 2, 5 e 12 (risco = "Sim").',
       };
     },
   };
@@ -1884,84 +1945,84 @@
     short: 'CARS (infantil)',
     topic: 'Infantil · Autismo',
     minutes: 20,
-    instructions: 'Avaliar com base na observação da criança e nas informações dos pais, comparando com crianças típicas da mesma idade. Os valores 1,5 / 2,5 / 3,5 indicam que o comportamento fica entre duas descrições.',
+    instructions: 'Versão em português (Pereira, Riesgo & Wagner, 2008). Avaliar com base na observação da criança e nas informações dos pais, comparando com crianças típicas da mesma idade. Os valores 1,5 / 2,5 / 3,5 indicam que o comportamento fica entre duas descrições.',
     sections: [{
       items: [
         carsItem('Relações pessoais',
-          'Nenhuma evidência de dificuldade: comportamento adequado à idade; alguma timidez ou nervosismo, mas não atípicos',
-          'Levemente anormais: evita olhar nos olhos, evita o adulto ou fica agitada se a interação é forçada, timidez excessiva, agarra-se aos pais mais que o esperado',
-          'Moderadamente anormais: às vezes parece alheia ao adulto; são necessárias tentativas persistentes para obter sua atenção; contato mínimo iniciado pela criança',
-          'Gravemente anormais: consistentemente alheia ao que o adulto faz; quase nunca responde ou inicia contato'),
+          'Nenhuma evidência de dificuldade ou anormalidade nas relações pessoais: o comportamento da criança é adequado à sua idade. Alguma timidez, nervosismo ou aborrecimento podem ser observados quando é dito à criança o que fazer, mas não em grau atípico',
+          'Relações levemente anormais: a criança pode evitar olhar o adulto nos olhos, evitar o adulto ou ter uma reação exagerada se a interação é forçada, ser excessivamente tímida, não responder ao adulto como esperado ou agarrar-se aos pais um pouco mais que a maioria das crianças da mesma idade',
+          'Relações moderadamente anormais: às vezes, a criança demonstra indiferença (parece ignorar o adulto). Outras vezes, tentativas persistentes e vigorosas são necessárias para se conseguir a atenção da criança. O contato iniciado pela criança é mínimo',
+          'Relações gravemente anormais: a criança está constantemente indiferente ou inconsciente ao que o adulto está fazendo. Ela quase nunca responde ou inicia contato com o adulto. Somente a tentativa mais persistente para atrair a atenção tem algum efeito'),
         carsItem('Imitação',
-          'Adequada: imita sons, palavras e movimentos adequados ao seu nível de habilidade',
-          'Levemente anormal: imita comportamentos simples na maior parte do tempo; às vezes só após estímulo ou com atraso',
-          'Moderadamente anormal: imita só parte do tempo, com muita persistência e ajuda do adulto; frequentemente com atraso',
-          'Gravemente anormal: raramente ou nunca imita sons, palavras ou movimentos, mesmo com estímulo e ajuda'),
+          'Imitação adequada: a criança pode imitar sons, palavras e movimentos, os quais são adequados para o seu nível de habilidade',
+          'Imitação levemente anormal: na maior parte do tempo, a criança imita comportamentos simples como bater palmas ou sons verbais isolados; ocasionalmente imita somente após estimulação ou com atraso',
+          'Imitação moderadamente anormal: a criança imita apenas parte do tempo e requer uma grande dose de persistência ou ajuda do adulto; frequentemente imita apenas após um tempo (com atraso)',
+          'Imitação gravemente anormal: a criança raramente ou nunca imita sons, palavras ou movimentos mesmo com estímulo e assistência'),
         carsItem('Resposta emocional',
-          'Adequada à situação e à idade (expressão facial, postura e conduta)',
-          'Levemente anormal: ocasionalmente tipo ou grau inadequado de reação emocional; às vezes sem relação com o ambiente',
-          'Moderadamente anormal: sinais claros de reação inadequada (inibida ou excessiva); caretas, risos ou rigidez sem causa aparente',
-          'Gravemente anormal: respostas raramente adequadas; difícil mudar o humor, ou muda muito sem que nada tenha mudado'),
+          'Resposta emocional adequada à situação e à idade: a criança demonstra tipo e grau adequados de resposta emocional, indicada por uma mudança na expressão facial, postura e conduta',
+          'Resposta emocional levemente anormal: a criança ocasionalmente apresenta um tipo ou grau inadequados de resposta emocional. Às vezes, suas reações não estão relacionadas a objetos ou a eventos ao seu redor',
+          'Resposta emocional moderadamente anormal: a criança demonstra sinais claros de resposta emocional inadequada (tipo ou grau). As reações podem ser bastante inibidas ou excessivas e sem relação com a situação; pode fazer caretas, rir ou tornar-se rígida até mesmo quando não estejam presentes objetos ou eventos produtores de emoção',
+          'Resposta emocional gravemente anormal: as respostas são raramente adequadas à situação. Uma vez que a criança atinja um determinado humor, é muito difícil alterá-lo. Por outro lado, a criança pode demonstrar emoções diferentes quando nada mudou'),
         carsItem('Uso corporal',
-          'Adequado à idade: move-se com facilidade, agilidade e coordenação normais',
-          'Levemente anormal: pequenas peculiaridades (falta de jeito, movimentos repetitivos, pouca coordenação, raros movimentos incomuns)',
-          'Moderadamente anormal: comportamentos claramente estranhos: movimentos peculiares dos dedos ou do corpo, autoagressão, balanceio, girar, andar na ponta dos pés',
-          'Gravemente anormal: movimentos desse tipo intensos ou frequentes, que persistem apesar das tentativas de desencorajá-los'),
+          'Uso corporal adequado à idade: a criança move-se com a mesma facilidade, agilidade e coordenação de uma criança normal da mesma idade',
+          'Uso corporal levemente anormal: algumas peculiaridades podem estar presentes, tais como falta de jeito, movimentos repetitivos, pouca coordenação ou a presença rara de movimentos incomuns',
+          'Uso corporal moderadamente anormal: comportamentos que são claramente estranhos ou incomuns para uma criança desta idade podem incluir movimentos estranhos com os dedos, postura peculiar dos dedos ou corpo, olhar fixo, beliscar o corpo, autoagressão, balanceio, girar ou caminhar nas pontas dos pés',
+          'Uso corporal gravemente anormal: movimentos intensos ou frequentes do tipo listado acima são sinais de uso corporal gravemente anormal. Estes comportamentos podem persistir apesar das tentativas de desencorajar a criança a fazê-los ou de envolver a criança em outras atividades'),
         carsItem('Uso de objetos',
-          'Interesse e uso adequados de brinquedos e objetos para o nível de habilidade',
-          'Levemente inadequado: interesse atípico ou brincadeira imatura (bater ou chupar os brinquedos)',
-          'Moderadamente inadequado: pouco interesse, ou uso estranho: foca em partes insignificantes, fascínio por reflexos, move uma parte repetidamente, brinca com um único objeto',
-          'Gravemente inadequado: o mesmo, com maior frequência e intensidade; muito difícil distraí-la dessas atividades'),
+          'Uso e interesse adequados por brinquedos e outros objetos: a criança demonstra interesse normal por brinquedos e outros objetos adequados para o seu nível de habilidade e os utiliza de maneira adequada',
+          'Uso e interesse levemente inadequados por brinquedos e outros objetos: a criança pode demonstrar um interesse atípico por um brinquedo ou brincar com ele de forma inadequada, de um modo pueril (exemplo: batendo ou sugando o brinquedo)',
+          'Uso e interesse moderadamente inadequados por brinquedos e outros objetos: a criança pode demonstrar pouco interesse por brinquedos ou outros objetos, ou pode estar preocupada em usá-los de maneira estranha. Ela pode concentrar-se em alguma parte insignificante do brinquedo, tornar-se fascinada com a luz que reflete do mesmo, repetitivamente mover alguma parte do objeto ou exclusivamente brincar com ele',
+          'Uso e interesse gravemente inadequados por brinquedos e outros objetos: a criança pode engajar-se nos mesmos comportamentos citados acima, porém com maior frequência e intensidade. É difícil distrair a criança quando ela está engajada nestas atividades inadequadas'),
         carsItem('Resposta a mudanças',
-          'Adequada à idade: percebe e comenta mudanças na rotina, mas as aceita sem angústia excessiva',
-          'Levemente anormal: quando o adulto tenta mudar a tarefa, continua a mesma atividade ou usa os mesmos materiais',
-          'Moderadamente anormal: resiste ativamente às mudanças; tenta manter a atividade antiga; fica zangada ou infeliz',
-          'Gravemente anormal: reação intensa à mudança; se forçada, pode ficar extremamente zangada, não cooperativa ou ter acessos de raiva'),
+          'Respostas à mudança adequadas à idade: embora a criança possa perceber ou comentar as mudanças na rotina, ela é capaz de aceitar estas mudanças sem angústia excessiva',
+          'Respostas à mudança levemente anormais: quando um adulto tenta mudar tarefas, a criança pode continuar na mesma atividade ou usar os mesmos materiais',
+          'Respostas à mudança moderadamente anormais: a criança resiste ativamente a mudanças na rotina, tenta continuar sua antiga atividade e é difícil distraí-la. Ela pode tornar-se infeliz e zangada quando uma rotina estabelecida é alterada',
+          'Respostas à mudança gravemente anormais: a criança demonstra reações graves às mudanças. Se uma mudança é forçada, ela pode tornar-se extremamente zangada ou não disposta a ajudar e responder com acessos de raiva'),
         carsItem('Resposta visual',
-          'Adequada à idade: a visão é usada junto com os outros sentidos para explorar objetos novos',
-          'Levemente anormal: precisa ser lembrada de olhar para os objetos; interesse maior por espelhos ou luzes; às vezes olha fixamente para o vazio ou evita o olhar',
-          'Moderadamente anormal: precisa ser lembrada com frequência; olha para o vazio, evita o olhar, olha objetos de ângulos incomuns ou muito perto dos olhos',
-          'Gravemente anormal: evita consistentemente olhar pessoas ou certos objetos; formas extremas das peculiaridades visuais'),
+          'Resposta visual adequada: o comportamento visual da criança é normal e adequado para sua idade. A visão é utilizada em conjunto com outros sentidos como forma de explorar um objeto novo',
+          'Resposta visual levemente anormal: a criança precisa, ocasionalmente, ser lembrada de olhar para os objetos. A criança pode estar mais interessada em olhar espelhos ou luzes do que o fazem seus pares, pode ocasionalmente olhar fixamente para o espaço, ou pode evitar olhar as pessoas nos olhos',
+          'Resposta visual moderadamente anormal: a criança deve ser lembrada frequentemente de olhar para o que está fazendo, ela pode olhar fixamente para o espaço, evitar olhar as pessoas nos olhos, olhar objetos de um ângulo incomum ou segurar os objetos muito próximos aos olhos',
+          'Resposta visual gravemente anormal: a criança evita constantemente olhar para as pessoas ou para certos objetos e pode demonstrar formas extremas de outras peculiaridades visuais descritas acima'),
         carsItem('Resposta auditiva',
-          'Adequada à idade: a audição é usada junto com os outros sentidos',
-          'Levemente anormal: falta de resposta ou resposta levemente exagerada a certos sons; às vezes atrasada; distrai-se com sons externos',
-          'Moderadamente anormal: respostas variáveis; frequentemente ignora o som nas primeiras vezes; assusta-se ou cobre os ouvidos com sons do cotidiano',
-          'Gravemente anormal: reação exagerada e/ou desprezo aos sons em grau extremamente significativo, qualquer que seja o som'),
+          'Respostas auditivas adequadas para a idade: o comportamento auditivo da criança é normal e adequado para a idade. A audição é utilizada junto com outros sentidos',
+          'Respostas auditivas levemente anormais: pode haver ausência de resposta ou uma resposta levemente exagerada a certos sons. Respostas a sons podem ser atrasadas e os sons podem necessitar de repetição para prender a atenção da criança. A criança pode ser distraída por sons externos',
+          'Respostas auditivas moderadamente anormais: as respostas da criança aos sons variam. Frequentemente ignora o som nas primeiras vezes em que é feito. Pode assustar-se ou cobrir as orelhas ao ouvir alguns sons do cotidiano',
+          'Respostas auditivas gravemente anormais: a criança reage exageradamente e/ou despreza sons num grau extremamente significativo, independente do tipo de som'),
         carsItem('Resposta e uso do paladar, olfato e tato',
-          'Normal: explora objetos novos tocando e olhando; reage à dor leve com desconforto, sem exagero',
-          'Levemente anormal: insiste em pôr objetos na boca; cheira ou prova objetos não comestíveis; ignora ou reage exageradamente a dor leve',
-          'Moderadamente anormal: preocupação moderada em tocar, cheirar ou provar objetos ou pessoas; reação muito exagerada ou ausente à dor',
-          'Gravemente anormal: preocupação intensa em cheirar, provar ou sentir objetos, pela sensação; ignora totalmente a dor ou reage de forma extrema'),
+          'Uso e resposta normais do paladar, olfato e tato: a criança explora novos objetos de um modo adequado à sua idade, geralmente sentindo ou olhando. Paladar ou olfato podem ser usados quando adequados. Ao reagir a pequenas dores do dia a dia, a criança expressa desconforto, mas não reage exageradamente',
+          'Uso e resposta levemente anormais do paladar, olfato e tato: a criança pode persistir em colocar objetos na boca; pode cheirar ou provar/experimentar objetos não comestíveis. Pode ignorar ou ter reação levemente exagerada a uma dor mínima, para a qual uma criança normal expressaria somente desconforto',
+          'Uso e resposta moderadamente anormais do paladar, olfato e tato: a criança pode estar moderadamente preocupada em tocar, cheirar ou provar objetos ou pessoas. A criança pode reagir demais ou muito pouco',
+          'Uso e resposta gravemente anormais do paladar, olfato e tato: a criança está preocupada em cheirar, provar e sentir objetos, mais pela sensação do que pela exploração ou uso normal dos objetos. A criança pode ignorar completamente a dor ou reagir muito fortemente a desconfortos leves'),
         carsItem('Medo ou nervosismo',
-          'Normal: comportamento adequado à situação e à idade',
-          'Levemente anormal: ocasionalmente medo ou nervosismo excessivo ou insuficiente para a situação',
-          'Moderadamente anormal: bastante mais ou bastante menos medo do que seria típico mesmo para uma criança mais nova',
-          'Gravemente anormal: medos persistem apesar da experiência repetida com situações inofensivas; muito difícil acalmá-la; ou não percebe riscos que outras crianças evitam'),
+          'Medo ou nervosismo normais: o comportamento da criança é adequado tanto à situação quanto à idade',
+          'Medo ou nervosismo levemente anormais: a criança ocasionalmente demonstra muito ou pouco medo ou nervosismo quando comparada às reações de uma criança normal da mesma idade e em situação semelhante',
+          'Medo ou nervosismo moderadamente anormais: a criança demonstra bastante mais ou bastante menos medo do que seria típico para uma criança mais nova ou mais velha em uma situação similar',
+          'Medo ou nervosismo gravemente anormais: medos persistem mesmo após experiências repetidas com eventos ou objetos inofensivos. É extremamente difícil acalmar ou confortar a criança. A criança pode, por outro lado, falhar em demonstrar consideração adequada aos riscos que outras crianças da mesma idade evitam'),
         carsItem('Comunicação verbal',
-          'Normal para a idade e a situação',
-          'Levemente anormal: atraso global da fala; fala em geral com significado, mas pode haver ecolalia, inversão pronominal ou palavras peculiares',
-          'Moderadamente anormal: fala pode estar ausente; quando presente, mistura fala significativa com jargão, ecolalia, inversão pronominal ou interesse excessivo por um tema',
-          'Gravemente anormal: sem fala com significado; gritos, sons estranhos ou semelhantes a animais, ruídos complexos parecidos com fala, ou uso bizarro e persistente de palavras'),
+          'Comunicação verbal normal, adequada à idade e à situação',
+          'Comunicação verbal levemente anormal: a fala demonstra um atraso global. A maior parte do discurso tem significado; porém, alguma ecolalia ou inversão pronominal podem ocorrer. Algumas palavras peculiares ou jargões podem ser usados ocasionalmente',
+          'Comunicação verbal moderadamente anormal: a fala pode estar ausente. Quando presente, a comunicação verbal pode ser uma mistura de alguma fala significativa e alguma linguagem peculiar, tais como jargão, ecolalia ou inversão pronominal. As peculiaridades na fala significativa podem incluir questionamentos excessivos ou preocupação com algum tópico em particular',
+          'Comunicação verbal gravemente anormal: fala significativa não é utilizada. A criança pode emitir gritos estridentes e infantis, sons animais ou bizarros, barulhos complexos semelhantes à fala, ou pode apresentar o uso bizarro e persistente de algumas palavras reconhecíveis ou frases'),
         carsItem('Comunicação não verbal',
-          'Normal para a idade e a situação',
-          'Levemente anormal: uso imaturo; aponta vagamente ou estica-se para pegar o que quer, onde outras crianças apontariam ou gesticulariam',
-          'Moderadamente anormal: em geral incapaz de expressar necessidades de forma não verbal e de entender a comunicação não verbal dos outros',
-          'Gravemente anormal: apenas gestos bizarros, sem significado aparente; não entende gestos ou expressões faciais dos outros'),
+          'Uso normal da comunicação não verbal, adequado à idade e à situação',
+          'Uso da comunicação não verbal levemente anormal: uso imaturo da comunicação não verbal; a criança pode somente apontar vagamente ou esticar-se para alcançar o que quer, nas mesmas situações nas quais uma criança da mesma idade pode apontar ou gesticular mais especificamente para indicar o que deseja',
+          'Uso da comunicação não verbal moderadamente anormal: a criança geralmente é incapaz de expressar suas necessidades ou desejos de forma não verbal, e não consegue compreender a comunicação não verbal dos outros',
+          'Uso da comunicação não verbal gravemente anormal: a criança utiliza somente gestos bizarros ou peculiares, sem significado aparente, e não demonstra nenhum conhecimento dos significados associados aos gestos ou expressões faciais dos outros'),
         carsItem('Nível de atividade',
-          'Normal para a idade e as circunstâncias',
-          'Levemente anormal: um pouco irrequieta ou um pouco lenta; interfere pouco no desempenho',
-          'Moderadamente anormal: muito ativa e difícil de conter, ou muito letárgica, precisando de muito estímulo para se mover',
-          'Gravemente anormal: extremos de atividade ou inatividade, podendo alternar de um extremo ao outro'),
+          'Nível de atividade normal para a idade e as circunstâncias: a criança não é nem mais nem menos ativa que uma criança normal da mesma idade em uma situação semelhante',
+          'Nível de atividade levemente anormal: a criança pode tanto ser um pouco irrequieta quanto um pouco “preguiçosa”, apresentando, algumas vezes, movimentos lentos. O nível de atividade da criança interfere apenas levemente no seu desempenho',
+          'Nível de atividade moderadamente anormal: a criança pode ser bastante ativa e difícil de conter. Ela pode ter uma energia ilimitada ou pode não ir prontamente para a cama à noite. Por outro lado, a criança pode ser bastante letárgica e necessitar de um grande estímulo para mover-se',
+          'Nível de atividade gravemente anormal: a criança exibe extremos de atividade ou inatividade e pode até mesmo mudar de um extremo ao outro'),
         carsItem('Nível e consistência da resposta intelectual',
-          'Inteligência normal e razoavelmente consistente nas várias áreas',
-          'Levemente anormal: não tão inteligente quanto crianças típicas da mesma idade; habilidades razoavelmente uniformes',
-          'Moderadamente anormal: em geral abaixo do esperado, mas pode funcionar próximo do normal em uma ou mais áreas',
-          'Gravemente anormal: em geral abaixo do esperado, mas pode funcionar até melhor que crianças típicas em uma ou mais áreas'),
+          'A inteligência é normal e razoavelmente consistente em várias áreas: a criança é tão inteligente quanto crianças típicas da mesma idade e não tem qualquer habilidade intelectual ou problemas incomuns',
+          'Funcionamento intelectual levemente anormal: a criança não é tão inteligente quanto crianças típicas da mesma idade; as habilidades apresentam-se razoavelmente regulares através de todas as áreas',
+          'Funcionamento intelectual moderadamente anormal: em geral, a criança não é tão inteligente quanto uma típica criança da mesma idade, porém, a criança pode funcionar próximo do normal em uma ou mais áreas intelectuais',
+          'Funcionamento intelectual gravemente anormal: embora a criança geralmente não seja tão inteligente quanto uma criança típica da mesma idade, ela pode funcionar até mesmo melhor que uma criança normal da mesma idade em uma ou mais áreas'),
         carsItem('Impressões gerais',
-          'Sem autismo: nenhum dos sintomas característicos',
-          'Autismo leve: poucos sintomas ou grau leve',
-          'Autismo moderado: muitos sintomas ou grau moderado',
-          'Autismo grave: inúmeros sintomas ou grau extremo'),
+          'Sem autismo: a criança não apresenta nenhum dos sintomas característicos do autismo',
+          'Autismo leve: a criança apresenta somente um pequeno número de sintomas ou somente um grau leve de autismo',
+          'Autismo moderado: a criança apresenta muitos sintomas ou um grau moderado de autismo',
+          'Autismo grave: a criança apresenta inúmeros sintomas ou um grau extremo de autismo'),
       ],
     }],
     isHighlighted: (k, v) => v >= 3,
@@ -1977,7 +2038,7 @@
         level: total >= 37 ? 4 : total >= 30 ? 3 : 0,
         lines: [`Pontuação total: ${t} (15–60)`],
         alerts: [],
-        legend: '15–29,5 sem autismo · 30–36,5 autismo leve a moderado · 37–60 autismo grave.',
+        legend: '15–29,5 sem autismo · 30–36,5 autismo leve a moderado · 37–60 autismo grave (no formulário: 15–30 sem autismo · 30–36 leve-moderado · 36–60 grave).',
       };
     },
   };

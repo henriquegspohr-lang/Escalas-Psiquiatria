@@ -392,3 +392,8 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .clin-bar .totals b { font-weight: 650; }
 .clin-bar .hint { font-size: 0.8rem; color: var(--ink-3); }
 @media (max-width: 640px) { .clin-bar { top: 50px; } .clin-bar .hint { display: none; } }
+
+.rate-guide { margin: 6px 0 8px; font-size: 0.88rem; color: var(--ink-2); }
+.rate-guide summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.rate-guide ul { margin: 6px 0 0; padding-left: 18px; }
+.rate-guide li { margin: 2px 0; }

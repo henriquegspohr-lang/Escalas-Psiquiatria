@@ -86,8 +86,12 @@ assert.match(E.SCALES.fagerstrom.score({ 1: 0, 2: 0, 3: 0, 4: 1, 5: 1, 6: 1 }).h
 assert.match(E.SCALES.cgi.score({ 1: 6, 2: 0 }).headline, /^CGI-S 6 — Gravemente doente$/);
 assert.ok(!E.ORDER.includes('cgi') && E.CLIN_ORDER.includes('cgi'));
 // escalas do médico
-const hd = {}; for (let i = 1; i <= 17; i++) hd[i] = 1;
-assert.match(E.SCALES.hamd.score(hd).headline, /^17 — Depressão moderada/);
+const hd = { '16m': 1, '16a': 1, '18a': 1, '18b': 1 }; for (const i of [...Array(15).keys()].map((x) => x + 1).concat([17, 19, 20, 21])) hd[i] = 1;
+assert.match(E.SCALES.hamd.score(hd).headline, /^21 — Moderadamente deprimido/);
+assert.ok(E.SCALES.hamd.score(hd).lines.includes('HAM-D 17 (itens 1–17): 17 / 52'));
+assert.match(E.SCALES.hamd.score({ ...hd, '16a': 3 }).headline, /^20 — /);           // 16 "não avaliada" não soma
+assert.deepStrictEqual(E.missing(E.SCALES.hamd, hd), []);
+assert.deepStrictEqual(E.missing(E.SCALES.hamd, { ...hd, '16m': 2 }), ['16b']);
 assert.match(E.SCALES.hamd.score(hd).alerts[0], /suicídio/);
 const md = {}; for (let i = 1; i <= 10; i++) md[i] = 2;
 assert.match(E.SCALES.madrs.score(md).headline, /^20 — Depressão moderada/);
@@ -97,6 +101,8 @@ assert.match(E.SCALES.hama.score(ha).headline, /^28 — Ansiedade moderada a gra
 assert.ok(E.SCALES.hama.score(ha).lines[1].includes('psíquica (itens 1–6 e 14): 14'));
 const ym = {}; for (let i = 1; i <= 11; i++) ym[i] = [5, 6, 8, 9].includes(i) ? 4 : 1;
 assert.match(E.SCALES.ymrs.score(ym).headline, /^23 — Mania moderada/);
+assert.match(E.SCALES.ymrs.score({ ...ym, 1: 'x' }).headline, /^22 — /);
+assert.strictEqual(E.sanitize(E.SCALES.ymrs, { ...ym, 1: 'x' })[1], 'x');
 const bp = {}; for (let i = 1; i <= 18; i++) bp[i] = 2;
 assert.match(E.SCALES.bprs.score(bp).headline, /^36 — Levemente doente/);
 const yc = {}; for (let i = 1; i <= 10; i++) yc[i] = 2;
@@ -108,11 +114,12 @@ assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 1, c3: 1, c4: 0, c5: 0, c6: 0 }).
 assert.match(E.SCALES.cssrs.score({ c1: 1, c2: 0, c6: 1, c6b: 1 }).headline, /Risco ALTO/);
 for (const id of E.CLIN_ORDER) assert.ok(!E.ORDER.includes(id), id);
 // infantis
-const sn = {}; for (let i = 1; i <= 26; i++) sn[i] = i <= 6 || (i >= 19 && i <= 22) ? 2 : 0;
-assert.match(E.SCALES.snap4.score(sn).headline, /TDAH \(predominantemente desatento\) · sugestivo de TOD/);
+const sn = {}; for (let i = 1; i <= 18; i++) sn[i] = i <= 6 ? 2 : 0;
+assert.strictEqual(E.countItems(E.SCALES.snap4), 18);
+assert.match(E.SCALES.snap4.score(sn).headline, /^Mais sintomas de desatenção que o esperado/);
 const mc = {}; for (let i = 1; i <= 20; i++) mc[i] = [2, 5, 12].includes(i) ? 0 : 1;
 assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
-assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
+assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco moderado/);
 const ca = {}; for (let i = 1; i <= 15; i++) ca[i] = 2; ca[1] = 2.5;
 assert.match(E.SCALES.cars.score(ca).headline, /^30,5 — Autismo leve a moderado/);
 assert.strictEqual(E.sanitize(E.SCALES.cars, ca)[1], 2.5);
@@ -237,8 +244,8 @@ console.log('✓ pontuação');
     assert.match(res, /32\/32 — rastreio POSITIVO para hipomania/);
     assert.match(res, /Álcool 26 — intervenção breve/);         // ASSIST v3.1: 2+3+4+5+6+6
     assert.match(res, /7 — Dependência de grau elevado/);            // Fagerström
-    assert.match(res, /Abaixo do ponto de corte para TDAH/);          // SNAP-IV: tudo "nem um pouco"
-    assert.match(res, /M-CHAT-R .*3 — Risco médio/s);               // M-CHAT: tudo "Sim" → risco nos itens 2, 5 e 12
+    assert.match(res, /Abaixo do ponto de corte/);          // SNAP-IV: tudo "nem um pouco"
+    assert.match(res, /M-CHAT-R .*3 — Risco moderado/s);               // M-CHAT: tudo "Sim" → risco nos itens 2, 5 e 12
     // botões de cópia
     await doc.click('button:has-text("Copiar resultado")');
     const resTxt = await doc.evaluate(() => navigator.clipboard.readText());
@@ -294,7 +301,7 @@ console.log('✓ pontuação');
     await doc.click('#clinDoneBtn');
     await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
     const allRes = await doc.textContent('#resultView');
-    assert.match(allRes, /HAM-D — .*17 — Depressão moderada/s);
+    assert.match(allRes, /HAM-D — .*21 — Moderadamente deprimido/s);
     assert.match(allRes, /MADRS — .*10 — Depressão leve/s);
     assert.match(allRes, /Sem ideação ou comportamento suicida/);
     assert.match(allRes, /CARS — .*22,5 — Sem autismo/s);      

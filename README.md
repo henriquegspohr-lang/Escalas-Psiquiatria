@@ -5,7 +5,7 @@ já pontuados, sem que nada fique salvo.
 
 **Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, Y-BOCS e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
-**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 17, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (triagem) e, infantil, CARS.
+**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (triagem) e, infantil, CARS.
 
 ## Como funciona
 
