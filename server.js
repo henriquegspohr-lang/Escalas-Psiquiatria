@@ -20,7 +20,7 @@ const LINK_TTL_HOURS = Number(process.env.LINK_TTL_HOURS) || 48;
 const LOGIN_TTL_HOURS = 12;
 const MAX_LINKS = 2000;
 const MAX_BODY = 512 * 1024;
-const VALID_SCALES = new Set(['phq9', 'bdi2', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs', 'snap4', 'mchat']);
+const VALID_SCALES = new Set(['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'snap4', 'mchat']);
 
 // Sem DOCTOR_PASSWORD definida, o painel do médico fica aberto (sem tela de senha).
 // Os resultados continuam visíveis só na aba que gerou o link (criptografia ponta a ponta).
@@ -43,7 +43,7 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
-const ROUTES = { '/': 'index.html', '/r': 'responder.html', '/responder': 'responder.html' };
+const ROUTES = { '/': 'index.html', '/r': 'responder.html', '/responder': 'responder.html', '/termos': 'termos.html' };
 
 function newId(bytes = 16) {
   return crypto.randomBytes(bytes).toString('base64url');

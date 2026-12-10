@@ -3,9 +3,11 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas de autorrelato (link para o paciente):** PHQ-9, BDI-II, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, Y-BOCS e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
+**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, PSQI-BR, Epworth, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
-**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (base de partida/triagem) e, infantil, CARS.
+**Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, BDI-II (registro do escore total), HAM-A, YMRS, BPRS-18, Y-BOCS (entrevistador), C-SSRS (base de partida/triagem) e, infantil, CARS (registro do escore total).
+
+BDI-II e CARS são instrumentos comerciais (Pearson; WPS): o site não reproduz seus itens, apenas registra o escore total obtido no formulário original. Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e aviso de privacidade: página `/termos`.
 
 ## Como funciona
 
@@ -99,7 +101,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | Escala | Regra |
 |---|---|
 | PHQ-9 | Soma dos itens 1–9 (0–27): 0–4 mínimos · 5–9 leves · 10–14 moderados · 15–19 moderadamente graves · 20–27 graves (Kroenke 2001). Validação brasileira: corte ≥ 9 (Santos 2013). Alerta se o item 9 > 0. |
-| BDI-II | Soma (0–63): 0–13 mínima · 14–19 leve · 20–28 moderada · 29–63 grave (manual de Beck). Itens 16 e 18 com subopções a/b. Alerta se item 9 > 0. |
+| BDI-II (registro do escore) | Escore total digitado pelo médico (0–63): 0–13 mínima · 14–19 leve · 20–28 moderada · 29–63 grave (manual de Beck). Alerta se item 9 > 0. |
 | GAD-7 | Soma (0–21): 0–4 mínima · 5–9 leve · 10–14 moderada · 15–21 grave; corte ≥ 10 (Spitzer 2006). |
 | ASRS-18 (Mattos 2006) | Parte A = desatenção (A1–A9), Parte B = hiperatividade-impulsividade (B1–B9). Positivo a partir de "Algumas vezes" em A3, A4, A5, A9, B2, B7, B9; nos demais, a partir de "Frequentemente". ≥ 6 positivos em um domínio = diagnóstico possível. Rastreio de 6 itens (A4, A5, A6, A9, B1, B5): ≥ 4 = suspeito. |
 | PSQI-BR | 7 componentes (0–3 cada), soma 0–21 (Buysse 1989). Global > 5 = sono insatisfatório. |
@@ -109,18 +111,19 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 | AUDIT | Soma (0–40): 0–7 · 8–15 · 16–19 · ≥ 20 (zonas da OMS). Pulos do formulário: itens pulados valem 0. |
 | ASSIST OMS v3.1 | Escore por substância = Q2–Q7 (tabaco sem Q5). Álcool 0–10 / 11–26 / ≥ 27; demais 0–3 / 4–26 / ≥ 27. |
 | Fagerström | Soma (0–10): 0–2 muito baixo · 3–4 baixo · 5 médio · 6–7 elevado · 8–10 muito elevado. |
-| Lista TOC (Cordioli) | Qualitativa, sem ponto de corte. |
-| Y-BOCS (autoaplicada e entrevistador; Asbahr 1996) | Obsessões (1–5) + compulsões (6–10), 0–40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
+| Lista TOC (Cordioli) | Instrumento clínico sem validação psicométrica; qualitativa, sem ponto de corte. |
+| OCI-R (Souza 2008/2011) | Soma 0–72 e 6 subescalas (0–12). Corte do original ≥ 21 (Foa 2002); sem corte brasileiro. |
+| Y-BOCS (entrevistador; Asbahr 1996) | Obsessões (1–5) + compulsões (6–10), 0–40: 0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. |
 | SNAP-IV | ≥ 6 itens "bastante/demais" em desatenção (1–9) ou hiperatividade/impulsividade (10–18). |
 | M-CHAT-R (tradução oficial brasileira) | 0–2 baixo risco · 3–7 risco médio (consulta de seguimento) · 8–20 risco elevado. |
 | CGI | CGI-S 1–7; CGI-I 1–7 (Guy 1976). |
-| HAM-D 21 | Soma 0–62 conforme formulário: 7–17 leve · 18–24 moderada · ≥ 25 grave; mostra subtotal HAM-D 17. |
+| HAM-D 21 | Gravidade pela HAM-D 17 (0–52): 0–7 sem depressão · 8–16 leve · 17–23 moderada · ≥ 24 grave (Zimmerman 2013). Itens 18–21 informativos; a soma de 21 itens do formulário aparece só como referência. |
 | MADRS | Soma 0–60: 0–6 · 7–19 leve · 20–34 moderada · ≥ 35 grave (Snaith 1986). |
 | HAM-A | Soma 0–56: 0–7 mínima · 8–14 leve · 15–23 moderada · ≥ 24 grave (Matza 2010). |
 | YMRS (Vilela 2005) | Soma 0–58 — na versão brasileira o item 9 vai de 0 a 6 (no original, 0 a 8); item "não avaliado" não soma. Correspondência aproximada com a CGI (Samara 2023): 6 · 12 · 20 · 30 · 40 · 52. |
 | BPRS-A | 18 itens 0–6 (0–108); correspondência aproximada com a CGI (Leucht 2005). |
 | C-SSRS | Gravidade da ideação (1–5), intensidade (0–25), comportamentos e letalidade; risco sugerido pelo algoritmo de triagem. |
-| CARS-BR | 15 itens 1–4 (15–60): < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave. |
+| CARS-BR (registro do escore) | Escore total digitado (15–60, passos de 0,5): < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave. |
 
 Cada escala mostra a referência da versão brasileira abaixo do formulário e no resultado.
 

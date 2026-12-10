@@ -14,13 +14,16 @@ function fill(scale, v) {
 assert.strictEqual(E.countItems(E.SCALES.phq9), 10);
 assert.strictEqual(E.countItems(E.SCALES.gad7), 7);
 assert.strictEqual(E.countItems(E.SCALES.asrs18), 18);
-assert.strictEqual(E.countItems(E.SCALES.ybocs), 10);
+assert.strictEqual(E.countItems(E.SCALES.ocir), 18);
+assert.ok(!E.SCALES.ybocs && !E.ORDER.includes('ybocs'));
 console.log('Itens na lista de sintomas do TOC:', E.countItems(E.SCALES.toclista));
 assert.match(E.SCALES.phq9.score(fill(E.SCALES.phq9, 3)).headline, /^27 — Sintomas graves/);
 assert.match(E.SCALES.phq9.score({ 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 0, 7: 0, 8: 0, 9: 0 }).headline, /^5 — Sintomas leves/);
 assert.strictEqual(E.SCALES.phq9.score({ 9: 1 }).alerts.length, 1);
 assert.match(E.SCALES.gad7.score(fill(E.SCALES.gad7, 2)).headline, /^14 — Ansiedade moderada/);
-assert.match(E.SCALES.ybocs.score(fill(E.SCALES.ybocs, 2)).headline, /^20 — Moderado/);
+assert.match(E.SCALES.ocir.score(fill(E.SCALES.ocir, 1)).headline, /^18 — Abaixo do corte/);
+assert.match(E.SCALES.ocir.score(fill(E.SCALES.ocir, 2)).headline, /^36 — Acima do corte/);
+assert.ok(E.SCALES.ocir.score({ 5: 4, 11: 4, 17: 4 }).lines.includes('Lavagem: 12 / 12'));
 // ASRS: itens 1-3 sombreados a partir de 2; 4-6 a partir de 3
 const asrs = { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 3, 8: 3 };
 assert.match(E.SCALES.asrs18.score(asrs).headline, /Desatenção 5\/9.*abaixo/);
@@ -88,9 +91,9 @@ assert.match(E.SCALES.cgi.score({ 1: 6, 2: 0 }).headline, /^CGI-S 6 — Gravemen
 assert.ok(!E.ORDER.includes('cgi') && E.CLIN_ORDER.includes('cgi'));
 // escalas do médico
 const hd = { '16m': 1, '16a': 1, '18a': 1, '18b': 1 }; for (const i of [...Array(15).keys()].map((x) => x + 1).concat([17, 19, 20, 21])) hd[i] = 1;
-assert.match(E.SCALES.hamd.score(hd).headline, /^21 — Moderadamente deprimido/);
+assert.match(E.SCALES.hamd.score(hd).headline, /^17 — Depressão moderada \(HAM-D 17\)/);
 assert.ok(E.SCALES.hamd.score(hd).lines.includes('HAM-D 17 (itens 1–17): 17 / 52'));
-assert.match(E.SCALES.hamd.score({ ...hd, '16a': 3 }).headline, /^20 — /);           // 16 "não avaliada" não soma
+assert.match(E.SCALES.hamd.score({ ...hd, '16a': 3 }).headline, /^16 — Depressão leve/);           // 16 "não avaliada" não soma
 assert.deepStrictEqual(E.missing(E.SCALES.hamd, hd), []);
 assert.deepStrictEqual(E.missing(E.SCALES.hamd, { ...hd, '16m': 2 }), ['16b']);
 assert.match(E.SCALES.hamd.score(hd).alerts[0], /suicídio/);
@@ -118,11 +121,13 @@ assert.match(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i1r: 1, i
 assert.match(E.SCALES.cssrs.score({ ...csBase, tev: 1, tevn: 2, ter: 1, tern: 1 }).headline, /Risco ALTO/);
 assert.ok(E.SCALES.cssrs.score({ ...csBase, i1v: 1, i2v: 1, i3v: 1, i4v: 0, i5v: 0, fqv: 2, duv: 2, ctv: 2, dtv: 2, rzv: 2 }).lines[0].includes('tipo 3') );
 // BDI-II
-const bd = {}; for (let i = 1; i <= 21; i++) bd[i] = 1; bd[16] = '1b'; bd[18] = '2a';
-assert.match(E.SCALES.bdi2.score(bd).headline, /^22 — Depressão moderada/);
-assert.match(E.SCALES.bdi2.score(bd).alerts[0], /suicidas/);
-assert.strictEqual(E.sanitize(E.SCALES.bdi2, bd)[16], '1b');
-assert.ok(E.ORDER.includes('bdi2'));
+assert.match(E.SCALES.bdi2.score({ total: 22, i9: 1 }).headline, /^22 — Depressão moderada/);
+assert.match(E.SCALES.bdi2.score({ total: 22, i9: 1 }).alerts[0], /suicidas/);
+assert.ok(!E.ORDER.includes('bdi2') && E.CLIN_ORDER.includes('bdi2'));
+assert.strictEqual(E.countItems(E.SCALES.bdi2), 2);
+assert.strictEqual(E.cleanInput({ type: 'number', min: 15, max: 60, step: 0.5 }, 30.5), 30.5);
+assert.strictEqual(E.cleanInput({ type: 'number', min: 15, max: 60, step: 0.5 }, 30.3), undefined);
+assert.strictEqual(E.cleanInput({ type: 'number', min: 0, max: 63 }, 2.5), undefined);
 for (const id of E.CLIN_ORDER) assert.ok(!E.ORDER.includes(id), id);
 // infantis
 const sn = {}; for (let i = 1; i <= 18; i++) sn[i] = i <= 6 ? 2 : 0;
@@ -131,9 +136,8 @@ assert.match(E.SCALES.snap4.score(sn).headline, /^Mais sintomas de desatenção 
 const mc = {}; for (let i = 1; i <= 20; i++) mc[i] = [2, 5, 12].includes(i) ? 0 : 1;
 assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
 assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
-const ca = {}; for (let i = 1; i <= 15; i++) ca[i] = 2; ca[1] = 2.5;
-assert.match(E.SCALES.cars.score(ca).headline, /^30,5 — Autismo leve a moderado/);
-assert.strictEqual(E.sanitize(E.SCALES.cars, ca)[1], 2.5);
+assert.match(E.SCALES.cars.score({ total: 30.5 }).headline, /^30,5 — Autismo leve a moderado/);
+assert.strictEqual(E.sanitize(E.SCALES.cars, { total: 30.5 }).total, 30.5);
 for (const id of ['snap4', 'mchat', 'cars']) assert.match(E.SCALES[id].name, /infantil/);
 console.log('✓ pontuação');
 
@@ -210,12 +214,12 @@ console.log('✓ pontuação');
       } else {
         const items = [];
         E.forEachItem(scale, (item, k) => items.push([item, k]));
-        const OLD = ['phq9', 'gad7', 'asrs18', 'ybocs'];
+        const OLD = ['phq9', 'gad7', 'asrs18', 'ocir'];
         for (const [item, k] of items) {
           if (!(await pat.isVisible(`#q_${sid}_${k}`))) continue;
           if (item.type === 'number') { await pat.fill(`#q_${sid}_${k} input[type=number]`, '10'); continue; }
           let v;
-          if (OLD.includes(sid)) v = sid === 'phq9' ? (k === 9 ? 1 : 2) : sid === 'asrs18' ? 3 : sid === 'ybocs' ? 2 : 1;
+          if (OLD.includes(sid)) v = sid === 'phq9' ? (k === 9 ? 1 : 2) : sid === 'asrs18' ? 3 : sid === 'ocir' ? 2 : 1;
           else if (sid === 'assist') v = k === 'q1b' ? 1 : String(k).startsWith('q1') ? 0 : E.optionsFor(scale, item)[1].v;
           else v = E.optionsFor(scale, item)[0].v;
           await pat.check(`input[name="${sid}_${k}"][value="${v}"]`, { force: true });
@@ -248,7 +252,7 @@ console.log('✓ pontuação');
     assert.match(res, /barulho da rua/);
     assert.match(res, /Dificuldade funcional: Muita dificuldade/);
     assert.match(res, /Desatenção 9\/9 · Hiperatividade-impulsividade 9\/9 — diagnóstico possível/);
-    assert.match(res, /20 — Moderado/);
+    assert.match(res, /36 — Acima do corte original/);   // OCI-R: todos 2
     assert.match(res, /Medo de maçanetas de hotel/);
     assert.match(res, /Escala de Sonolência de Epworth/);
     assert.match(res, /13\/13 sintomas — rastreio POSITIVO/);   // MDQ: todos "Sim"
@@ -305,7 +309,7 @@ console.log('✓ pontuação');
       E.forEachItem(scale, (item, k) => items.push([item, k]));
       for (const [item, k] of items) {
         if (!(await doc.isVisible(`#q_${id}_${k}`))) continue;
-        if (item.type) { await doc.fill(`#q_${id}_${k} input`, '1'); continue; }
+        if (item.type) { await doc.fill(`#q_${id}_${k} input`, id === 'cars' ? '22,5'.replace(',', '.') : '1'); continue; }
         const v = id === 'cssrs' ? 0 : E.optionsFor(scale, item)[1].v;
         await doc.click(`label.rate-btn:has(input[name="${id}_${k}"][value="${v}"])`);
       }
@@ -313,10 +317,11 @@ console.log('✓ pontuação');
     await doc.click('#clinDoneBtn');
     await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
     const allRes = await doc.textContent('#resultView');
-    assert.match(allRes, /HAM-D — .*21 — Moderadamente deprimido/s);
+    assert.match(allRes, /HAM-D — .*17 — Depressão moderada/s);
     assert.match(allRes, /MADRS — .*10 — Depressão leve/s);
     assert.match(allRes, /Sem ideação ou comportamento suicida/);
-    assert.match(allRes, /CARS — .*22,5 — Sem autismo/s);      
+    assert.match(allRes, /CARS — .*22,5 — Sem autismo/s);
+    assert.match(allRes, /BDI-II — .*1 — Depressão mínima/s);      
     assert.deepStrictEqual(reqs, [], 'escalas do médico não devem enviar nada ao servidor');
     await doc.screenshot({ path: path.join(shots, 'medico-todas.png'), fullPage: true });
 

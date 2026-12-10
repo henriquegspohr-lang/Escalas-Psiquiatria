@@ -399,3 +399,10 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .rate-guide summary { cursor: pointer; color: var(--accent); font-weight: 500; }
 .rate-guide ul { margin: 6px 0 0; padding-left: 18px; }
 .rate-guide li { margin: 2px 0; }
+
+/* rodapé e página de termos */
+.site-footer { text-align: center; font-size: 0.85rem; color: var(--ink-3); padding: 24px 16px 32px; }
+.site-footer a { color: inherit; }
+.legal h1 { font-size: 1.25rem; margin: 1.2em 0 0.5em; }
+.legal h1:first-child { margin-top: 0; }
+.legal p { line-height: 1.55; margin: 0 0 0.8em; }

@@ -618,7 +618,7 @@
         level: top.length ? 2 : positives ? 1 : 0,
         lines,
         alerts: [],
-        legend: 'Lista qualitativa (sem ponto de corte). Use-a para identificar os sintomas-alvo da Y-BOCS.',
+        legend: 'Instrumento clínico de apoio ao tratamento, sem validação psicométrica: lista qualitativa, sem ponto de corte e sem escore de gravidade validado (as somas por categoria são apenas descritivas). Use-a para identificar os sintomas-alvo; para medir gravidade, use a Y-BOCS (entrevistador) e, para autorrelato validado no Brasil, a OCI-R.',
       };
     },
     source: 'Cordioli AV. Vencendo o transtorno obsessivo-compulsivo. Porto Alegre: Artmed (lista de autoavaliação de sintomas; não é escala com ponto de corte).',
@@ -698,39 +698,69 @@
     ]],
   ].map(([title, text, opts]) => ({ title, text, options: opts.map((label, v) => ({ v, label: `${v}. ${label}` })) }));
 
-  const ybocs = {
-    id: 'ybocs',
-    name: 'Y-BOCS — Escala Yale-Brown de Sintomas Obsessivo-Compulsivos',
-    short: 'Y-BOCS',
-    topic: 'TOC (gravidade)',
-    minutes: 5,
+  // ---------------------------------------------------------------- OCI-R (Foa et al., 2002) — versão brasileira (Souza et al., 2008)
+  // Texto conforme o formulário do PROTOC/UFRGS ("INVENTÁRIO DE OBSESSÕES E COMPULSÕES - OCI-R").
+  const OCIR_SUB = [
+    ['Lavagem', [5, 11, 17]],
+    ['Verificação', [2, 8, 14]],
+    ['Ordenação', [3, 9, 15]],
+    ['Obsessão', [6, 12, 18]],
+    ['Acumulação', [1, 7, 13]],
+    ['Neutralização', [4, 10, 16]],
+  ];
+  const ocir = {
+    id: 'ocir',
+    name: 'OCI-R — Inventário de Obsessões e Compulsões (revisado)',
+    short: 'OCI-R',
+    topic: 'TOC (autorrelato)',
+    minutes: 4,
     instructions:
-      'Para responder às perguntas da Y-BOCS, identifique junto com o terapeuta uma ou mais de suas obsessões (as que mais lhe incomodam) e procure responder às cinco questões relativas a obsessões. ' +
-      'Depois, identifique uma ou mais das suas compulsões (as que mais lhe prejudicam) e, da mesma forma, responda às cinco perguntas relativas a compulsões. ' +
-      'Você obterá três notas: uma correspondente à soma dos escores obtidos nas perguntas sobre obsessões, outra relativa à soma dos escores obtidos nas perguntas sobre compulsões e o escore total.',
+      'As afirmações a seguir referem-se a experiências que muitas pessoas vivenciam diariamente.\n\n' +
+      'Circule o número que melhor descreve O QUANTO a experiência mencionada tem lhe incomodado ou causado aflição NESTE ÚLTIMO MÊS. Os números referem-se às seguintes expressões verbais:',
+    options: [
+      { v: 0, label: '0 = Nem um pouco' },
+      { v: 1, label: '1 = Um pouco' },
+      { v: 2, label: '2 = Moderadamente' },
+      { v: 3, label: '3 = Muito' },
+      { v: 4, label: '4 = Extremamente' },
+    ],
     sections: [
-      { title: 'Obsessões', items: ybocsItems.slice(0, 5) },
-      { title: 'Compulsões (rituais)', items: ybocsItems.slice(5) },
+      {
+        items: [
+          'Eu tenho acumulado tantas coisas que elas já estão me atrapalhando',
+          'Eu verifico coisas mais vezes do que é necessário.',
+          'Eu fico chateado se os objetos não estão arrumados corretamente.',
+          'Eu sinto vontade de contar enquanto estou fazendo coisas.',
+          'Eu sinto dificuldade em tocar um objeto se sei que este já foi tocado por estranhos ou por certas pessoas.',
+          'Eu tenho dificuldades em controlar meus próprios pensamentos.',
+          'Eu coleciono coisas de que não preciso.',
+          'Eu verifico repetidamente as portas, janelas gavetas, etc.',
+          'Eu fico chateado se outras pessoas mudam as coisas que arrumei.',
+          'Eu sinto necessidade de repetir certos números.',
+          'Às vezes tenho que me lavar simplesmente porque me sinto contaminado.',
+          'Pensamentos desagradáveis que invadem minha mente contra a minha vontade me deixam chateado.',
+          'Evito jogar coisas fora, pois tenho medo de precisar delas em um outro momento.',
+          'Eu verifico repetidamente o gás, as torneiras e os interruptores de luz após desligá-los',
+          'Eu necessito de que as coisas estejam arrumadas em uma determinada ordem.',
+          'Eu acredito que há números bons e ruins.',
+          'Eu lavo as minhas mãos mais vezes que o necessário.',
+          'Eu tenho pensamentos impróprios com frequência e tenho dificuldade em me livrar deles',
+        ].map((t) => ({ text: t })),
+      },
     ],
     score(a) {
-      const obs = sum(a, range(1, 5));
-      const comp = sum(a, range(6, 10));
-      const total = obs + comp;
-      let sev;
-      if (total <= 7) sev = 'Subclínico';
-      else if (total <= 15) sev = 'Leve';
-      else if (total <= 23) sev = 'Moderado';
-      else if (total <= 31) sev = 'Grave';
-      else sev = 'Extremo';
+      const total = sum(a, range(1, 18));
+      const subs = OCIR_SUB.map(([nome, its]) => [nome, sum(a, its)]);
+      const pos = total >= 21;
       return {
-        headline: `${total} — ${sev}`,
-        level: total >= 32 ? 4 : total >= 24 ? 3 : total >= 16 ? 2 : total >= 8 ? 1 : 0,
-        lines: [`Obsessões: ${obs} / 20`, `Compulsões: ${comp} / 20`, `Escore total: ${total} / 40`],
+        headline: `${total} — ${pos ? 'Acima do corte original (≥ 21): sugere TOC' : 'Abaixo do corte original (21)'}`,
+        level: pos ? 3 : 0,
+        lines: [`Pontuação total: ${total} / 72`].concat(subs.map(([n, v]) => `${n}: ${v} / 12`)),
         alerts: [],
-        legend: '0–7 subclínico · 8–15 leve · 16–23 moderado · 24–31 grave · 32–40 extremo. Versão autoaplicada; idealmente revisada com o clínico.',
+        legend: 'Soma dos 18 itens (0–72) e seis subescalas de 3 itens (0–12 cada): lavagem 5, 11, 17 · verificação 2, 8, 14 · ordenação 3, 9, 15 · obsessão 6, 12, 18 · acumulação 1, 7, 13 · neutralização 4, 10, 16. Ponto de corte do estudo original: ≥ 21 (Foa et al., 2002). A validação brasileira (Souza et al., 2011) confirmou a estrutura de seis fatores e a confiabilidade, mas não definiu ponto de corte para amostras brasileiras. Rastreio: não substitui a avaliação clínica nem a Y-BOCS.',
       };
     },
-    source: 'Goodman WK et al. Arch Gen Psychiatry 1989;46:1006-11. Tradução: Asbahr FR, Lotufo Neto F, Turecki GX et al. In: Miguel EC. Transtornos do espectro obsessivo-compulsivo. Guanabara-Koogan; 1996. p. 219-30.',
+    source: 'Foa EB, Huppert JD, Leiberg S et al. Psychol Assess 2002;14(4):485-96. Tradução e adaptação: Souza FP, Foa EB, Meyer E, Niederauer KG, Raffin AL, Cordioli AV. Rev Bras Psiquiatr 2008;30(1):42-6. Propriedades psicométricas: Souza FP et al. Rev Bras Psiquiatr 2011;33(2):137-43. Texto conforme o formulário do PROTOC/UFRGS.',
   };
 
 
@@ -1397,25 +1427,35 @@
       const p16 = peso === 3 ? 0 : Number(peso) || 0;
       const total17 = sum(a, range(1, 15)) + p16 + (Number(a[17]) || 0);
       const total = total17 + sum(a, ['18b', 19, 20, 21]);
+      const extra = total - total17;
       let sev;
-      if (total < 7) sev = 'Abaixo de 7 (o formulário classifica a partir de 7)';
-      else if (total <= 17) sev = 'Levemente deprimido';
-      else if (total <= 24) sev = 'Moderadamente deprimido';
-      else sev = 'Gravemente deprimido';
+      if (total17 <= 7) sev = 'Sem depressão';
+      else if (total17 <= 16) sev = 'Depressão leve';
+      else if (total17 <= 23) sev = 'Depressão moderada';
+      else sev = 'Depressão grave';
+      let sevForm;
+      if (total < 7) sevForm = 'abaixo de 7';
+      else if (total <= 17) sevForm = 'levemente deprimido';
+      else if (total <= 24) sevForm = 'moderadamente deprimido';
+      else sevForm = 'gravemente deprimido';
       const alerts = [];
       if (a[3] > 0) alerts.push(`Item 3 (suicídio) pontuado: ${a[3]}. Avaliar risco de suicídio.`);
-      const lines = [`Pontuação total: ${total} / 62 (soma de todos os itens, exceto 18A)`, `HAM-D 17 (itens 1–17): ${total17} / 52`];
+      const lines = [
+        `HAM-D 17 (itens 1–17): ${total17} / 52`,
+        `Itens 18B–21 (informativos, não entram na classificação): ${extra}`,
+        `Soma dos 21 itens (exceto 18A), como no formulário: ${total} / 62 — o formulário a classificaria como ${sevForm}`,
+      ];
       if (peso === 3) lines.push('Item 16: perda de peso não avaliada (não somada).');
       if (a['18a'] === 1 || a['18a'] === 2) lines.push(`Variação diurna: pior ${a['18a'] === 1 ? 'de manhã' : 'à tarde'}.`);
       return {
-        headline: `${total} — ${sev}`,
-        level: total >= 25 ? 4 : total >= 18 ? 3 : total >= 7 ? 2 : 0,
+        headline: `${total17} — ${sev} (HAM-D 17)`,
+        level: total17 >= 24 ? 4 : total17 >= 17 ? 3 : total17 >= 8 ? 2 : 0,
         lines,
         alerts,
-        legend: 'SOMAR OS PONTOS OBTIDOS EM TODOS OS ITENS (EXCETO 18 A). TOTAL (0-62): 7 a 17 = levemente deprimido · 18 a 24 = moderadamente deprimido · 25 = gravemente deprimido (o formulário imprime “25”; aplicado como ≥ 25).',
+        legend: 'A gravidade é classificada pelos 17 primeiros itens (HAM-D 17), como na literatura: 0–7 sem depressão · 8–16 leve · 17–23 moderada · ≥ 24 grave (Zimmerman M et al. J Affect Disord 2013;150:384-8). Os itens 18–21 (variação diurna, despersonalização/desrealização, sintomas paranoides e obsessivos) foram excluídos do escore pelo próprio Hamilton, por serem pouco frequentes ou não medirem gravidade da depressão; aparecem apenas como informação clínica. O formulário em português manda somar todos os itens (exceto 18A) com as faixas 7–17 leve · 18–24 moderado · ≥ 25 grave — essa soma é mostrada só como referência.',
       };
     },
-    source: 'Hamilton M. J Neurol Neurosurg Psychiatry 1960;23:56-62. Texto e faixas de interpretação conforme o formulário em português fornecido pelo usuário (HAM-D 21).',
+    source: 'Hamilton M. J Neurol Neurosurg Psychiatry 1960;23:56-62. Texto conforme o formulário em português fornecido pelo usuário (HAM-D 21). Classificação de gravidade pela HAM-D 17: Zimmerman M, Martinez JH, Young D, Chelminski I, Dalrymple K. J Affect Disord 2013;150(2):384-8.',
   };
 
   // ---------------------------------------------------------------- MADRS (Montgomery & Åsberg, 1979)
@@ -1939,63 +1979,40 @@
   };
 
   // ---------------------------------------------------------------- BDI-II (Beck, Steer & Brown, 1996; versão brasileira de Gomes-Oliveira et al., 2012)
-  const bdiItem = (title, opts) => ({ text: title, options: opts.map(([v, t]) => ({ v, label: `${v} ${t}` })) });
-  const BDI_ITEMS = [
-    ['Tristeza', [[0, 'Não me sinto triste.'], [1, 'Eu me sinto triste grande parte do tempo.'], [2, 'Estou triste o tempo todo.'], [3, 'Estou tão triste ou tão infeliz que não consigo suportar.']]],
-    ['Pessimismo', [[0, 'Não estou desanimado(a) a respeito do meu futuro.'], [1, 'Eu me sinto mais desanimado(a) a respeito do meu futuro do que de costume.'], [2, 'Não espero que as coisas deem certo para mim.'], [3, 'Sinto que não há esperança quanto ao meu futuro. Acho que só vai piorar.']]],
-    ['Fracasso passado', [[0, 'Não me sinto um(a) fracassado(a).'], [1, 'Tenho fracassado mais do que deveria.'], [2, 'Quando penso no passado, vejo muitos fracassos.'], [3, 'Sinto que como pessoa sou um fracasso total.']]],
-    ['Perda de prazer', [[0, 'Continuo sentindo o mesmo prazer que sentia com as coisas de que gosto.'], [1, 'Não sinto tanto prazer com as coisas como costumava sentir.'], [2, 'Tenho muito pouco prazer nas coisas que costumava gostar.'], [3, 'Não tenho mais nenhum prazer nas coisas.']]],
-    ['Sentimento de culpa', [[0, 'Não me sinto particularmente culpado(a).'], [1, 'Eu me sinto culpado(a) a respeito de várias coisas que fiz e/ou que deveria ter feito.'], [2, 'Eu me sinto culpado(a) a maior parte do tempo.'], [3, 'Eu me sinto culpado(a) o tempo todo.']]],
-    ['Sentimento de punição', [[0, 'Não sinto que estou sendo punido(a).'], [1, 'Sinto que posso ser punido(a).'], [2, 'Eu acho que serei punido(a).'], [3, 'Sinto que estou sendo punido(a).']]],
-    ['Autoestima', [[0, 'Eu me sinto como sempre me senti em relação a mim mesmo(a).'], [1, 'Perdi a confiança em mim mesmo(a).'], [2, 'Estou desapontado(a) comigo mesmo(a).'], [3, 'Não gosto de mim.']]],
-    ['Autocrítica', [[0, 'Não me critico nem me culpo mais do que o habitual.'], [1, 'Estou sendo mais crítico(a) comigo mesmo(a) do que costumava ser.'], [2, 'Eu me critico por todos os meus erros.'], [3, 'Eu me culpo por tudo de ruim que acontece.']]],
-    ['Pensamentos ou desejos suicidas', [[0, 'Não tenho nenhum pensamento de me matar.'], [1, 'Tenho pensamentos de me matar, mas não levaria isso adiante.'], [2, 'Gostaria de me matar.'], [3, 'Eu me mataria se tivesse oportunidade.']]],
-    ['Choro', [[0, 'Não choro mais do que chorava antes.'], [1, 'Choro mais agora do que costumava chorar.'], [2, 'Choro por qualquer coisinha.'], [3, 'Sinto vontade de chorar, mas não consigo.']]],
-    ['Agitação', [[0, 'Não me sinto mais inquieto(a) ou agitado(a) do que me sentia antes.'], [1, 'Eu me sinto mais inquieto(a) ou agitado(a) do que me sentia antes.'], [2, 'Eu me sinto tão inquieto(a) ou agitado(a) que é difícil ficar parado(a).'], [3, 'Estou tão inquieto(a) ou agitado(a) que tenho que estar sempre me mexendo ou fazendo alguma coisa.']]],
-    ['Perda de interesse', [[0, 'Não perdi o interesse por outras pessoas ou por minhas atividades.'], [1, 'Estou menos interessado pelas outras pessoas ou coisas do que costumava estar.'], [2, 'Perdi quase todo o interesse por outras pessoas ou coisas.'], [3, 'É difícil me interessar por alguma coisa.']]],
-    ['Indecisão', [[0, 'Tomo minhas decisões tão bem quanto antes.'], [1, 'Acho mais difícil tomar decisões agora do que antes.'], [2, 'Tenho muito mais dificuldade em tomar decisões agora do que antes.'], [3, 'Tenho dificuldade para tomar qualquer decisão.']]],
-    ['Desvalorização', [[0, 'Não me sinto sem valor.'], [1, 'Não me considero hoje tão útil ou não me valorizo como antes.'], [2, 'Eu me sinto com menos valor quando me comparo com outras pessoas.'], [3, 'Eu me sinto completamente sem valor.']]],
-    ['Falta de energia', [[0, 'Tenho tanta energia hoje como sempre tive.'], [1, 'Tenho menos energia do que costumava ter.'], [2, 'Não tenho energia suficiente para fazer muita coisa.'], [3, 'Não tenho energia suficiente para nada.']]],
-    ['Alterações no padrão de sono', [['0', 'Não percebi nenhuma mudança no meu sono.'], ['1a', 'Durmo um pouco mais do que o habitual.'], ['1b', 'Durmo um pouco menos do que o habitual.'], ['2a', 'Durmo muito mais do que o habitual.'], ['2b', 'Durmo muito menos do que o habitual.'], ['3a', 'Durmo a maior parte do dia.'], ['3b', 'Acordo 1 ou 2 horas mais cedo e não consigo voltar a dormir.']]],
-    ['Irritabilidade', [[0, 'Não estou mais irritado(a) do que o habitual.'], [1, 'Estou mais irritado(a) do que o habitual.'], [2, 'Estou muito mais irritado(a) do que o habitual.'], [3, 'Fico irritado(a) o tempo todo.']]],
-    ['Alterações do apetite', [['0', 'Não percebi nenhuma mudança no meu apetite.'], ['1a', 'Meu apetite está um pouco menor do que o habitual.'], ['1b', 'Meu apetite está um pouco maior do que o habitual.'], ['2a', 'Meu apetite está muito menor do que antes.'], ['2b', 'Meu apetite está muito maior do que antes.'], ['3a', 'Não tenho nenhum apetite.'], ['3b', 'Quero comer o tempo todo.']]],
-    ['Dificuldade de concentração', [[0, 'Posso me concentrar tão bem quanto antes.'], [1, 'Não posso me concentrar tão bem como habitualmente.'], [2, 'É muito difícil para mim manter a concentração em alguma coisa por muito tempo.'], [3, 'Eu acho que não consigo me concentrar em nada.']]],
-    ['Cansaço ou fadiga', [[0, 'Não estou mais cansado(a) ou fadigado(a) do que o habitual.'], [1, 'Fico cansado(a) ou fadigado(a) mais facilmente do que o habitual.'], [2, 'Eu me sinto muito cansado(a) ou fadigado(a) para fazer muitas das coisas que costumava fazer.'], [3, 'Eu me sinto muito cansado(a) ou fadigado(a) para fazer a maioria das coisas que costumava fazer.']]],
-    ['Perda de interesse por sexo', [[0, 'Não notei qualquer mudança recente no meu interesse por sexo.'], [1, 'Estou menos interessado(a) por sexo do que costumava estar.'], [2, 'Estou muito menos interessado(a) em sexo agora.'], [3, 'Perdi completamente o interesse por sexo.']]],
-  ];
-  const bdiPts = (v) => parseInt(String(v), 10) || 0;
+  // BDI-II: instrumento comercial (Pearson/Casa do Psicólogo). O site não reproduz os itens:
+  // o médico aplica o formulário licenciado e digita aqui apenas o escore total (e o item 9).
   const bdi2 = {
     id: 'bdi2',
-    name: 'BDI-II — Inventário de Depressão de Beck II',
-    short: 'BDI-II',
+    rater: 'clinician',
+    name: 'BDI-II — Inventário de Depressão de Beck II (registro do escore)',
+    short: 'BDI-II (escore)',
     topic: 'Depressão',
-    minutes: 8,
-    instructions:
-      'Este questionário consiste em 21 grupos de afirmações. Por favor, leia cada uma delas cuidadosamente. Depois, escolha uma frase de cada grupo, a que melhor descreva o modo como você tem se sentido nas duas últimas semanas, incluindo o dia de hoje. Faça um círculo em volta do número (0, 1, 2 ou 3), correspondendo à afirmação escolhida em cada grupo. Se mais de uma afirmação em um grupo lhe parece igualmente apropriada, escolha a de número mais alto neste grupo. Verifique se não marcou mais de uma afirmação por grupo, incluindo o item 16 (Alterações no padrão de sono) e o item 18 (Alterações de apetite).',
-    sections: [{ items: BDI_ITEMS.map(([t, o]) => bdiItem(t, o)) }],
-    isHighlighted: (k, v) => (k === 9 ? bdiPts(v) > 0 : bdiPts(v) >= 2),
+    minutes: 1,
+    instructions: 'O BDI-II é protegido por direitos autorais (Pearson; edição brasileira: Casa do Psicólogo) e seus itens não são reproduzidos neste site. Aplique o formulário original adquirido e registre aqui o escore total e a pontuação do item 9.',
+    sections: [{
+      items: [
+        { key: 'total', label: 'Total', type: 'number', min: 0, max: 63, unit: 'pontos (0–63)', text: 'Escore total do BDI-II', hint: 'Soma dos 21 itens' },
+        { key: 'i9', label: '9', type: 'number', min: 0, max: 3, unit: '(0–3)', text: 'Pontuação do item 9 (pensamentos ou desejos suicidas)', hint: 'Valor marcado no item 9' },
+      ],
+    }],
     score(a) {
-      const total = range(1, 21).reduce((t, k) => t + bdiPts(a[k]), 0);
+      const total = Number(a.total) || 0;
       let sev;
       if (total <= 13) sev = 'Depressão mínima / ausente';
       else if (total <= 19) sev = 'Depressão leve';
       else if (total <= 28) sev = 'Depressão moderada';
       else sev = 'Depressão grave';
       const alerts = [];
-      if (bdiPts(a[9]) > 0) alerts.push(`Item 9 (pensamentos ou desejos suicidas) pontuado: ${bdiPts(a[9])}. Avaliar risco de suicídio.`);
-      const dir = (v, mais, menos) => (String(v).endsWith('a') ? mais : String(v).endsWith('b') ? menos : null);
-      const lines = [`Pontuação total: ${total} / 63`];
-      const sono = dir(a[16], 'dorme mais', 'dorme menos'), apet = dir(a[18], 'apetite menor', 'apetite maior');
-      if (sono || apet) lines.push([sono && `Sono: ${sono}`, apet && `Apetite: ${apet}`].filter(Boolean).join(' · '));
+      if (Number(a.i9) > 0) alerts.push(`Item 9 (pensamentos ou desejos suicidas) pontuado: ${a.i9}. Avaliar risco de suicídio.`);
       return {
         headline: `${total} — ${sev}`,
         level: total >= 29 ? 4 : total >= 20 ? 3 : total >= 14 ? 2 : 0,
-        lines,
+        lines: [`Pontuação total: ${total} / 63`],
         alerts,
         legend: '0–13 mínima/ausente · 14–19 leve · 20–28 moderada · 29–63 grave (pontos de corte do manual: Beck, Steer & Brown, 1996).',
       };
     },
-    source: 'Beck AT, Steer RA, Brown GK. BDI-II, 1996. Versão brasileira: Gomes-Oliveira MH, Gorenstein C, Lotufo Neto F, Andrade LH, Wang YP. Rev Bras Psiquiatr 2012;34(4):389-94. Instrumento protegido por direitos autorais (Pearson/Casa do Psicólogo).',
+    source: 'Beck AT, Steer RA, Brown GK. BDI-II, 1996. Versão brasileira: Gomes-Oliveira MH, Gorenstein C, Lotufo Neto F, Andrade LH, Wang YP. Rev Bras Psiquiatr 2012;34(4):389-94. © Pearson / Casa do Psicólogo — itens não reproduzidos.',
   };
 
   // ================================================================ INFÂNCIA E ADOLESCÊNCIA
@@ -2128,105 +2145,22 @@
   };
 
   // ---------------------------------------------------------------- CARS (Schopler et al.; versão brasileira de Pereira, Riesgo & Wagner, 2008)
-  const carsItem = (title, a1, a2, a3, a4) => ({
-    title,
-    text: '',
-    options: [
-      { v: 1, label: `1 — ${a1}` }, { v: 1.5, label: '1,5 — intermediário' },
-      { v: 2, label: `2 — ${a2}` }, { v: 2.5, label: '2,5 — intermediário' },
-      { v: 3, label: `3 — ${a3}` }, { v: 3.5, label: '3,5 — intermediário' },
-      { v: 4, label: `4 — ${a4}` },
-    ],
-  });
+  // CARS: instrumento comercial (WPS). O site não reproduz os itens: registra-se apenas o escore total.
   const cars = {
     id: 'cars',
     rater: 'clinician',
-    name: 'CARS — Escala de Avaliação do Autismo na Infância (infantil)',
-    short: 'CARS (infantil)',
+    name: 'CARS — Escala de Avaliação do Autismo na Infância (infantil; registro do escore)',
+    short: 'CARS (infantil, escore)',
     topic: 'Infantil · Autismo',
-    minutes: 20,
+    minutes: 1,
+    instructions: 'A CARS é protegida por direitos autorais (WPS) e seus itens não são reproduzidos neste site. Aplique o formulário original e registre aqui o escore total (15 itens de 1 a 4, com valores intermediários de 0,5).',
     sections: [{
       items: [
-        carsItem('Relações pessoais',
-          'Nenhuma evidência de dificuldade ou anormalidade nas relações pessoais: O comportamento da criança é adequado à sua idade. Alguma timidez, nervosismo ou aborrecimento podem ser observados quando é dito à criança o que fazer, mas não em grau atípico',
-          'Relações levemente anormais: A criança pode evitar olhar o adulto nos olhos, evitar o adulto ou ter uma reação exagerada se a interação é forçada, ser excessivamente tímida, não responder ao adulto como esperado ou agarrar-se aos pais um pouco mais que a maioria das crianças da mesma idade',
-          'Relações moderadamente anormais: Às vezes, a criança demonstra indiferença (parece ignorar o adulto). Outras vezes, tentativas persistentes e vigorosas são necessárias para se conseguir a atenção da criança. O contato iniciado pela criança é mínimo',
-          'Relações gravemente anormais: A criança está constantemente indiferente ou inconsciente ao que o adulto está fazendo. Ela quase nunca responde ou inicia contato com o adulto. Somente a tentativa mais persistente para atrair a atenção tem algum efeito'),
-        carsItem('Imitação',
-          'Imitação adequada: A criança pode imitar sons, palavras e movimentos, os quais são adequados para o seu nível de habilidade',
-          'Imitação levemente anormal: Na maior parte do tempo, a criança imita comportamentos simples como bater palmas ou sons verbais isolados; ocasionalmente imita somente após estimulação ou com atraso',
-          'Imitação moderadamente anormal: A criança imita apenas parte do tempo e requer uma grande dose de persistência ou ajuda do adulto; frequentemente imita apenas após um tempo (com atraso)',
-          'Imitação gravemente anormal: A criança raramente ou nunca imita sons, palavras ou movimentos mesmo com estímulo e assistência'),
-        carsItem('Resposta emocional',
-          'Resposta emocional adequada à situação e à idade: A criança demonstra tipo e grau adequados de resposta emocional, indicada por uma mudança na expressão facial, postura e conduta',
-          'Resposta emocional levemente anormal: A criança ocasionalmente apresenta um tipo ou grau inadequados de resposta emocional. Às vezes, suas reações não estão relacionadas a objetos ou a eventos ao seu redor',
-          'Resposta emocional moderadamente anormal: A criança demonstra sinais claros de resposta emocional inadequada (tipo ou grau). As reações podem ser bastante inibidas ou excessivas e sem relação com a situação; pode fazer caretas, rir ou tornar-se rígida até mesmo quando não estejam presentes objetos ou eventos produtores de emoção',
-          'Resposta emocional gravemente anormal: As respostas são raramente adequadas à situação. Uma vez que a criança atinja um determinado humor, é muito difícil alterá-lo. Por outro lado, a criança pode demonstrar emoções diferentes quando nada mudou'),
-        carsItem('Uso corporal',
-          'Uso corporal adequado à idade: A criança move-se com a mesma facilidade, agilidade e coordenação de uma criança normal da mesma idade',
-          'Uso corporal levemente anormal: Algumas peculiaridades podem estar presentes, tais como falta de jeito, movimentos repetitivos, pouca coordenação ou a presença rara de movimentos incomuns',
-          'Uso corporal moderadamente anormal: Comportamentos que são claramente estranhos ou incomuns para uma criança desta idade podem incluir movimentos estranhos com os dedos, postura peculiar dos dedos ou corpo, olhar fixo, beliscar o corpo, autoagressão, balanceio, girar ou caminhar nas pontas dos pés',
-          'Uso corporal gravemente anormal: Movimentos intensos ou frequentes do tipo listado acima são sinais de uso corporal gravemente anormal. Estes comportamentos podem persistir apesar das tentativas de desencorajar as crianças a fazê-los ou de envolver a criança em outras atividades'),
-        carsItem('Uso de objetos',
-          'Uso e interesse adequados por brinquedos e outros objetos: A criança demonstra interesse normal por brinquedos e outros objetos adequados para o seu nível de habilidade e os utiliza de maneira adequada',
-          'Uso e interesse levemente inadequados por brinquedos e outros objetos: A criança pode demonstrar um interesse atípico por um brinquedo ou brincar com ele de forma inadequada, de um modo pueril (exemplo: batendo ou sugando o brinquedo)',
-          'Uso e interesse moderadamente inadequados por brinquedos e outros objetos: A criança pode demonstrar pouco interesse por brinquedos ou outros objetos, ou pode estar preocupada em usá-los de maneira estranha. Ela pode concentrar-se em alguma parte insignificante do brinquedo, tornar-se fascinada com a luz que reflete do mesmo, repetitivamente mover alguma parte do objeto ou exclusivamente brincar com ele',
-          'Uso e interesse gravemente inadequados por brinquedos e outros objetos: A criança pode engajar-se nos mesmos comportamentos citados acima, porém com maior freqüência e intensidade. É difícil distrair a criança quando ela está engajada nestas atividades inadequadas'),
-        carsItem('Resposta a mudanças',
-          'Respostas à mudança adequadas à idade: Embora a criança possa perceber ou comentar as mudanças na rotina, ela é capaz de aceitar estas mudanças sem angústia excessiva',
-          'Respostas à mudança levemente anormais: Quando um adulto tenta mudar tarefas, a criança pode continuar na mesma atividade ou usar os mesmos materiais',
-          'Respostas à mudança moderadamente anormais: A criança resiste ativamente a mudanças na rotina, tenta continuar sua antiga atividade e é difícil de distraí-la. Ela pode tornar-se infeliz e zangada quando uma rotina estabelecida é alterada',
-          'Respostas à mudança gravemente anormais: A criança demonstra reações graves às mudanças. Se uma mudança é forçada, ela pode tornar-se extremamente zangada ou não disposta a ajudar e responder com acessos de raiva'),
-        carsItem('Resposta visual',
-          'Resposta visual adequada: O comportamento visual da criança é normal e adequado para sua idade. A visão é utilizada em conjunto com outros sentidos como forma de explorar um objeto novo',
-          'Resposta visual levemente anormal: A criança precisa, ocasionalmente, ser lembrada de olhar para os objetos. A criança pode estar mais interessada em olhar espelhos ou luzes do que o fazem seus pares, pode ocasionalmente olhar fixamente para o espaço, ou pode evitar olhar as pessoas nos olhos',
-          'Resposta visual moderadamente anormal: A criança deve ser lembrada frequentemente de olhar para o que está fazendo, ela pode olhar fixamente para o espaço, evitar olhar as pessoas nos olhos, olhar objetos de um ângulo incomum ou segurar os objetos muito próximos aos olhos',
-          'Resposta visual gravemente anormal: A criança evita constantemente olhar para as pessoas ou para certos objetos e pode demonstrar formas extremas de outras peculiaridades visuais descritas acima'),
-        carsItem('Resposta auditiva',
-          'Respostas auditivas adequadas para a idade: O comportamento auditivo da criança é normal e adequado para a idade. A audição é utilizada junto com outros sentidos',
-          'Respostas auditivas levemente anormais: Pode haver ausência de resposta ou uma resposta levemente exagerada a certos sons. Respostas a sons podem ser atrasadas e os sons podem necessitar de repetição para prender a atenção da criança. A criança pode ser distraída por sons externos',
-          'Respostas auditivas moderadamente anormais: As respostas da criança aos sons variam. Frequentemente ignora o som nas primeiras vezes em que é feito. Pode assustar-se ou cobrir as orelhas ao ouvir alguns sons do cotidiano',
-          'Respostas auditivas gravemente anormais: A criança reage exageradamente e/ou despreza sons num grau extremamente significativo, independente do tipo de som'),
-        carsItem('Resposta e uso do paladar, olfato e tato',
-          'Uso e resposta normais do paladar, olfato e tato: A criança explora novos objetos de um modo adequado à sua idade, geralmente sentindo ou olhando. Paladar ou olfato podem ser usados quando adequados. Ao reagir a pequenas dores do dia a dia, a criança expressa desconforto mas não reage exageradamente',
-          'Uso e resposta levemente anormais do paladar, olfato e tato: A criança pode persistir em colocar objetos na boca; pode cheirar ou provar/experimentar objetos não comestíveis. Pode ignorar ou ter reação levemente exagerada a uma dor mínima, para a qual uma criança normal expressaria somente desconforto',
-          'Uso e resposta moderadamente anormais do paladar, olfato e tato: A criança pode estar moderadamente preocupada em tocar, cheirar ou provar objetos ou pessoas. A criança pode reagir demais ou muito pouco',
-          'Uso e resposta gravemente anormais do paladar, olfato e tato: A criança está preocupada em cheirar, provar e sentir objetos, mais pela sensação do que pela exploração ou uso normal dos objetos. A criança pode ignorar completamente a dor ou reagir muito fortemente a desconfortos leves'),
-        carsItem('Medo ou nervosismo',
-          'Medo ou nervosismo normais: O comportamento da criança é adequado tanto à situação quanto à idade',
-          'Medo ou nervosismo levemente anormais: A criança ocasionalmente demonstra muito ou pouco medo ou nervosismo quando comparada às reações de uma criança normal da mesma idade e em situação semelhante',
-          'Medo ou nervosismo moderadamente anormais: A criança demonstra bastante mais ou bastante menos medo do que seria típico para uma criança mais nova ou mais velha em uma situação similar',
-          'Medo ou nervosismo gravemente anormais: Medos persistem mesmo após experiências repetidas com eventos ou objetos inofensivos. É extremamente difícil acalmar ou confortar a criança. A criança pode, por outro lado, falhar em demonstrar consideração adequada aos riscos que outras crianças da mesma idade evitam'),
-        carsItem('Comunicação verbal',
-          'Comunicação verbal normal, adequada à idade e à situação',
-          'Comunicação verbal levemente anormal: A fala demonstra um atraso global. A maior parte do discurso tem significado; porém, alguma ecolalia ou inversão pronominal podem ocorrer. Algumas palavras peculiares ou jargões podem ser usados ocasionalmente',
-          'Comunicação verbal moderadamente anormal: A fala pode estar ausente. Quando presente, a comunicação verbal pode ser uma mistura de alguma fala significativa e alguma linguagem peculiar, tais como jargão, ecolalia ou inversão pronominal. As peculiaridades na fala significativa podem incluir questionamentos excessivos ou preocupação com algum tópico em particular',
-          'Comunicação verbal gravemente anormal: Fala significativa não é utilizada. A criança pode emitir gritos estridentes e infantis, sons animais ou bizarros, barulhos complexos semelhantes à fala, ou pode apresentar o uso bizarro e persistente de algumas palavras reconhecíveis ou frases'),
-        carsItem('Comunicação não verbal',
-          'Uso normal da comunicação não verbal adequado à idade e situação',
-          'Uso da comunicação não verbal levemente anormal: Uso imaturo da comunicação não verbal; a criança pode somente apontar vagamente ou esticar-se para alcançar o que quer, nas mesmas situações nas quais uma criança da mesma idade pode apontar ou gesticular mais especificamente para indicar o que deseja',
-          'Uso da comunicação não verbal moderadamente anormal: A criança geralmente é incapaz de expressar suas necessidades ou desejos de forma não verbal, e não consegue compreender a comunicação não verbal dos outros',
-          'Uso da comunicação não verbal gravemente anormal: A criança utiliza somente gestos bizarros ou peculiares, sem significado aparente, e não demonstra nenhum conhecimento dos significados associados aos gestos ou expressões faciais dos outros'),
-        carsItem('Nível de atividade',
-          'Nível de atividade normal para idade e circunstâncias: A criança não é nem mais nem menos ativa que uma criança normal da mesma idade em uma situação semelhante',
-          'Nível de atividade levemente anormal: A criança pode tanto ser um pouco irrequieta quanto um pouco “preguiçosa”, apresentando, algumas vezes, movimentos lentos. O nível de atividade da criança interfere apenas levemente no seu desempenho',
-          'Nível de atividade moderadamente anormal: A criança pode ser bastante ativa e difícil de conter. Ela pode ter uma energia ilimitada ou pode não ir prontamente para a cama à noite. Por outro lado, a criança pode ser bastante letárgica e necessitar de um grande estímulo para mover-se',
-          'Nível de atividade gravemente anormal: A criança exibe extremos de atividade ou inatividade e pode até mesmo mudar de um extremo ao outro'),
-        carsItem('Nível e consistência da resposta intelectual',
-          'A inteligência é normal e razoavelmente consistente em várias áreas: A criança é tão inteligente quanto crianças típicas da mesma idade e não tem qualquer habilidade intelectual ou problemas incomuns',
-          'Funcionamento intelectual levemente anormal: A criança não é tão inteligente quanto crianças típicas da mesma idade; as habilidades apresentam-se razoavelmente regulares através de todas as áreas',
-          'Funcionamento intelectual moderadamente anormal: Em geral, a criança não é tão inteligente quanto uma típica criança da mesma idade, porém, a criança pode funcionar próximo do normal em uma ou mais áreas intelectuais',
-          'Funcionamento intelectual gravemente anormal: Embora a criança geralmente não seja tão inteligente quanto uma criança típica da mesma idade, ela pode funcionar até mesmo melhor que uma criança normal da mesma idade em uma ou mais áreas'),
-        carsItem('Impressões gerais',
-          'Sem autismo: a criança não apresenta nenhum dos sintomas característicos do autismo',
-          'Autismo leve: A criança apresenta somente um pequeno número de sintomas ou somente um grau leve de autismo',
-          'Autismo moderado: A criança apresenta muitos sintomas ou um grau moderado de autismo',
-          'Autismo grave: a criança apresenta inúmeros sintomas ou um grau extremo de autismo'),
+        { key: 'total', label: 'Total', type: 'number', min: 15, max: 60, step: 0.5, unit: 'pontos (15–60)', text: 'Escore total da CARS', hint: 'Soma dos 15 itens' },
       ],
     }],
-    isHighlighted: (k, v) => v >= 3,
     score(a) {
-      const total = sum(a, range(1, 15));
+      const total = Number(a.total) || 0;
       const t = String(total).replace('.', ',');
       let cls;
       if (total < 30) cls = 'Sem autismo';
@@ -2237,10 +2171,10 @@
         level: total >= 37 ? 4 : total >= 30 ? 3 : 0,
         lines: [`Pontuação total: ${t} (15–60)`],
         alerts: [],
-        legend: 'Resultado (formulário): 15-30: sem autismo · 30-36: autismo leve-moderado · 36-60: autismo grave. Como as faixas do formulário se sobrepõem nos limites, aplicam-se os pontos de corte de Schopler et al. (1988): < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave. Os valores 1,5 · 2,5 · 3,5 (intermediários) constam da escala de pontuação de cada item.',
+        legend: 'Pontos de corte de Schopler et al. (1988), usados na validação brasileira: < 30 sem autismo · 30–36,5 leve a moderado · ≥ 37 grave.',
       };
     },
-    source: 'Schopler E, Reichler RJ, Renner BR. CARS, 1988. Versão brasileira (CARS-BR): Pereira A, Riesgo RS, Wagner MB. J Pediatr (Rio J) 2008;84(6):487-94.',
+    source: 'Schopler E, Reichler RJ, Renner BR. CARS, 1988. Versão brasileira (CARS-BR): Pereira A, Riesgo RS, Wagner MB. J Pediatr (Rio J) 2008;84(6):487-94. © Western Psychological Services (WPS) — itens não reproduzidos.',
   };
 
   // ---------------------------------------------------------------- utilidades
@@ -2279,7 +2213,9 @@
     if (item.type === 'number' || item.type === 'hm') {
       const n = typeof v === 'number' ? v : NaN;
       const max = item.type === 'hm' ? item.maxHours : item.max;
-      return Number.isFinite(n) && n >= (item.min || 0) && n <= max ? n : undefined;
+      const st = item.type === 'number' ? item.step || 1 : 0;
+      const ok = Number.isFinite(n) && n >= (item.min || 0) && n <= max && (!st || Math.abs(n / st - Math.round(n / st)) < 1e-9);
+      return ok ? n : undefined;
     }
     return undefined;
   }
@@ -2332,10 +2268,29 @@
     return clean;
   }
 
-  const ORDER = ['phq9', 'bdi2', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ybocs', 'snap4', 'mchat'];
+  const ORDER = ['phq9', 'gad7', 'psqi', 'epworth', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
-  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs', 'cars'];
-  const SCALES = { phq9, bdi2, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ybocs, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
+  const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'bdi2', 'hama', 'ymrs', 'bprs', 'ybocsc', 'cssrs', 'cars'];
+  const SCALES = { phq9, bdi2, gad7, psqi, epworth, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat, cars };
+
+  // Avisos de direitos autorais exibidos junto à fonte de cada escala.
+  const COPYRIGHT = {
+    phq9: 'Desenvolvido pelos Drs. Robert L. Spitzer, Janet B. W. Williams, Kurt Kroenke e colegas, com bolsa educacional da Pfizer Inc. Não é necessária permissão para reproduzir, traduzir, exibir ou distribuir.',
+    gad7: 'Desenvolvido pelos Drs. Robert L. Spitzer, Janet B. W. Williams, Kurt Kroenke e colegas, com bolsa educacional da Pfizer Inc. Não é necessária permissão para reproduzir, traduzir, exibir ou distribuir.',
+    psqi: '© 1989, University of Pittsburgh. Todos os direitos reservados.',
+    epworth: '© M. W. Johns, 1990–1997. Licenciamento: Mapi Research Trust.',
+    mdq: '© 2000 Robert M. A. Hirschfeld.',
+    hcl32: '© Jules Angst, Universidade de Zurique.',
+    asrs18: '© New York University e President and Fellows of Harvard College; desenvolvida com o Grupo de Trabalho da OMS sobre TDAH no Adulto.',
+    audit: '© Organização Mundial da Saúde.',
+    assist: '© Organização Mundial da Saúde.',
+    toclista: 'Formulário do PROTOC/UFRGS (Cordioli AV); reprodução com citação da fonte.',
+    ocir: '© Edna B. Foa. Versão brasileira: PROTOC/UFRGS.',
+    ybocsc: '© Wayne K. Goodman / OCD Scales, Inc.',
+    snap4: 'Swanson JM, Nolan W, Pelham WE (domínio público).',
+    cssrs: '© 2008 The Research Foundation for Mental Hygiene, Inc.',
+  };
+  Object.keys(COPYRIGHT).forEach((id) => { SCALES[id].source = `${SCALES[id].source} Direitos autorais: ${COPYRIGHT[id]}`; });
 
   function itemsText(scale) {
     return scale.itemsText || `${countItems(scale)} itens`;

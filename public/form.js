@@ -48,8 +48,8 @@
         return el('label', { class: 'free' }, el('span', { text: item.hint }),
           el('div', { class: 'free-row' },
             el('input', {
-              type: 'number', inputmode: 'numeric', min: item.min, max: item.max, step: 1, value: a[k] ?? '',
-              oninput: (e) => set(e.target.value === '' ? undefined : Math.round(Number(e.target.value))),
+              type: 'number', inputmode: item.step && item.step < 1 ? 'decimal' : 'numeric', min: item.min, max: item.max, step: item.step || 1, value: a[k] ?? '',
+              oninput: (e) => { const st = item.step || 1; const raw = String(e.target.value).replace(',', '.'); set(raw === '' ? undefined : Math.round(Number(raw) / st) * st); },
             }),
             el('span', { class: 'muted', text: item.unit })));
       }

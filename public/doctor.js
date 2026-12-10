@@ -92,16 +92,16 @@
   // ------------------------------------------------------------ nova aplicação
   // ------------------------------------------------------------ grupos de escalas por área
   const SELF_GROUPS = [
-    ['Humor e ansiedade', ['phq9', 'bdi2', 'gad7', 'mdq', 'hcl32']],
+    ['Humor e ansiedade', ['phq9', 'gad7', 'mdq', 'hcl32']],
     ['Sono', ['psqi', 'epworth']],
     ['TDAH', ['asrs18']],
     ['Álcool, tabaco e outras drogas', ['audit', 'assist', 'fagerstrom']],
-    ['TOC', ['toclista', 'ybocs']],
+    ['TOC', ['toclista', 'ocir']],
     ['Infância e adolescência', ['snap4', 'mchat']],
   ];
   const CLIN_GROUPS = [
     ['Gravidade global', ['cgi']],
-    ['Humor', ['hamd', 'madrs', 'ymrs']],
+    ['Humor', ['hamd', 'madrs', 'bdi2', 'ymrs']],
     ['Ansiedade', ['hama']],
     ['Psicose', ['bprs']],
     ['TOC', ['ybocsc']],
@@ -500,7 +500,7 @@
     phq9: (sc) => pick(sc.lines, /^Dificuldade funcional: (.+)/).map((m) => `dificuldade funcional: ${m[1].toLowerCase()}`)[0],
     psqi: (sc) => { const c = pick(sc.lines, /^C\d [^:]+: (\d)/).map((m) => m[1]); return c.length ? `componentes C1–C7: ${c.join(' · ')}` : ''; },
     asrs18: (sc) => pick(sc.lines, /^(Desatenção|Hiperatividade\/impulsividade) \([^)]*\): (\d+ de \d+)/).map((m) => `${m[1].split('/')[0].toLowerCase()} ${m[2].replace(' de ', '/')}`).join(' · '),
-    ybocs: (sc) => pick(sc.lines, /^(Obsessões|Compulsões): (\d+)/).map((m) => `${m[1].toLowerCase()} ${m[2]}`).join(' · '),
+    ybocsc: (sc) => pick(sc.lines, /^(Obsessões|Compulsões): (\d+)/).map((m) => `${m[1].toLowerCase()} ${m[2]}`).join(' · '),
     assist: (sc) => (sc.lines.length > 1 ? sc.lines.join(' · ') : ''),
   };
   const shortAlert = (t) => t.split(' — ')[0].replace(/\.$/, '');
