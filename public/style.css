@@ -540,7 +540,10 @@ body.has-nav .topbar .inner, body.has-nav #mainView { max-width: 1280px; }
   background: #e9efed; color: var(--ink-2); transition: background .15s, color .15s;
 }
 .nav-ico svg { width: 20px; height: 20px; }
+.nav-btn { min-width: 0; }
 .nav-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.nav-txt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1060px) and (min-width: 761px) { .nav-txt small { display: none; } .nav-btn { justify-content: center; } }
 .nav-txt b { font-size: 1rem; color: var(--ink); font-weight: 650; }
 .nav-txt small { font-size: 0.8rem; color: var(--muted, #6b7774); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-btn:hover { background: #eef3f1; }
@@ -652,7 +655,11 @@ body.has-nav .topbar .inner, body.has-nav #mainView { max-width: 1280px; }
   .pane-head { padding: 12px 12px 8px; }
   .row-item { padding: 10px 10px 10px 12px; }
 }
-@media print { .appnav, .list-pane, .back-mobile, .back-link, .more-btn, .detail-empty { display: none !important; } .split { display: block; } }
+@media print {
+  .appnav, .list-pane, .back-mobile, .back-link, .more-btn, .detail-empty, .inbox-banner, .see-patient { display: none !important; }
+  .split, .split.has-detail .detail-pane { display: block !important; }
+  body.has-nav { padding-bottom: 0; }
+}
 
 /* página do paciente: evolução por escala e aplicações */
 .evo-row {
@@ -663,7 +670,8 @@ body.has-nav .topbar .inner, body.has-nav #mainView { max-width: 1280px; }
 .evo-name strong { font-size: 1.05rem; }
 .evo-now { grid-area: now; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .evo-label { font-size: 0.72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #6b7774); }
-.evo-head { border: 0; cursor: pointer; font: inherit; font-size: 0.9rem; font-weight: 700; padding: 4px 10px; }
+.evo-head { border: 0; cursor: pointer; font: inherit; font-size: 0.9rem; font-weight: 700; padding: 4px 10px; white-space: normal; text-align: left; max-width: 100%; line-height: 1.3; }
+.evo-now { min-width: 0; }
 .evo-head:hover { filter: brightness(0.96); }
 .evo-chart { grid-area: chart; }
 .evo-hint { font-size: 0.82rem; color: var(--muted, #6b7774); line-height: 1.35; }
@@ -685,8 +693,10 @@ body.has-nav .topbar .inner, body.has-nav #mainView { max-width: 1280px; }
 .badge.wait { background: #fef3c7; color: #92400e; }
 .badge.lost { background: #f1f1f1; color: #6b6b6b; }
 @media (max-width: 760px) {
-  .evo-row { grid-template-columns: 1fr auto; grid-template-areas: "name chart" "now now" "pts pts"; }
-  .evo-chart svg { width: 120px; }
+  .evo-row { grid-template-columns: 1fr; grid-template-areas: "name" "now" "chart" "pts"; row-gap: 8px; }
+  .evo-name { flex-direction: row; align-items: baseline; gap: 8px; }
+  .evo-chart { flex-direction: row; align-items: center; gap: 12px; }
+  .evo-chart svg { width: 140px; }
   .row-item.papp { flex-wrap: wrap; }
   .papp-when { width: auto; flex: 1; }
   .papp-badges { order: 3; flex-basis: 100%; justify-content: flex-start; }
