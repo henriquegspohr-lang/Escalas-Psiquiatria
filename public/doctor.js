@@ -350,7 +350,7 @@
     renderClinPicker();
     showMode('home');
     renderList();
-    showSection(apps.length ? 'inbox' : 'new');
+    showSection('new');
     startPolling();
   }
 
@@ -884,10 +884,33 @@
     $('inboxCount').textContent = String(nNew);
     $('inboxCount').classList.toggle('hidden', !nNew);
     renderPatientNames();
+    renderInboxBanner(nNew);
     if (section === 'inbox') renderInbox();
     if (section === 'patients') renderPatients();
     refreshPatient();
   }
+
+  /** Aviso na página inicial: o que está esperando na caixa de entrada. */
+  function renderInboxBanner(nNew) {
+    const b = $('inboxBanner');
+    const nDone = apps.filter((a) => toReview(a) && !a.unseen).length;
+    const nWait = apps.filter(isPending).length;
+    const nLost = apps.filter(isLost).length;
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+    const parts = [
+      nNew && plural(nNew, 'resposta nova', 'respostas novas'),
+      nDone && plural(nDone, 'para concluir', 'para concluir'),
+      nWait && plural(nWait, 'link aguardando o paciente', 'links aguardando o paciente'),
+      nLost && plural(nLost, 'link vencido sem resposta', 'links vencidos sem resposta'),
+    ].filter(Boolean);
+    b.classList.toggle('hidden', !parts.length);
+    b.classList.toggle('hot', !!nNew);
+    if (!parts.length) return;
+    b.replaceChildren(
+      el('span', { class: 'ib-txt' }, el('b', { text: 'Caixa de entrada: ' }), parts.join(' · ')),
+      el('span', { class: 'ib-go', text: 'Abrir →' }));
+  }
+  $('inboxBanner').addEventListener('click', () => { inboxFilter = 'pending'; showSection('inbox'); });
 
   /** Janela para corrigir o nome do paciente e, se o link ainda não foi respondido, as escalas pedidas. */
   function editApp(a) {

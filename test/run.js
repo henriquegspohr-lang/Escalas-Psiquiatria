@@ -259,7 +259,10 @@ console.log('✓ pontuação');
     await doc.setViewportSize({ width: 1100, height: 900 });
     await doc.goto(base + '/');
     await doc.waitForSelector('#mainView:not([hidden])');
-    assert.ok(await doc.isVisible('text=Paciente Teste'), 'a aplicação deveria continuar na lista após fechar o painel');
+    assert.ok(await doc.isVisible('#newView #homeView'), 'a página inicial é a de nova aplicação');
+    await doc.waitForSelector('#inboxBanner:has-text("Caixa de entrada")');
+    await doc.click('#inboxBanner');
+    assert.ok(await doc.isVisible('#list >> text=Paciente Teste'), 'a aplicação deveria continuar na lista após fechar o painel');
     // médico recebe
     await doc.waitForSelector('#list .row-item:has-text("Paciente Teste") .badge', { timeout: 15000 });
     await doc.click('#list .row-item:has-text("Paciente Teste")');
@@ -358,7 +361,9 @@ console.log('✓ pontuação');
     });
     await doc.reload();
     await doc.waitForSelector('#mainView:not([hidden])');
-    assert.ok(await doc.isVisible('text=paciente  TESTE'), 'aplicação de 60 dias atrás continua guardada');
+    await doc.click('#navInbox');
+    await doc.click('.chip-btn:has-text("Histórico")');
+    assert.ok(await doc.isVisible('#list >> text=paciente  TESTE'), 'aplicação de 60 dias atrás continua guardada');
     // filtros
     await doc.click('.chip-btn:has-text("Aguardando")');
     await doc.waitForSelector('#list .empty');
@@ -600,7 +605,8 @@ console.log('✓ pontuação');
       await d2.fill('#vaultPhrase', 'cavalo azul pipoca');
       await d2.click('#vaultUnlock button[type=submit]');
       await d2.waitForSelector('#mainView:not([hidden])');
-      await d2.waitForSelector('text=Paciente Cofre');
+      await d2.click('#navInbox');
+      await d2.waitForSelector('#list >> text=Paciente Cofre');
       await d2.waitForSelector('#list .row-item:has-text("Paciente Cofre") .badge', { timeout: 15000 });
       await d2.click('#list .row-item:has-text("Paciente Cofre")');
       await d2.waitForSelector('#resultView :text("PHQ-9")');
@@ -614,6 +620,7 @@ console.log('✓ pontuação');
       // aparelho 1 reabre o painel: não pede a frase de novo
       await d1.reload();
       await d1.waitForSelector('#mainView:not([hidden])');
+      await d1.click('#navInbox');
       // apagar no aparelho 2 some no aparelho 1
       await d2.click('#resultView .more-btn');
       await d2.click('.menu-item:has-text("Apagar")');
