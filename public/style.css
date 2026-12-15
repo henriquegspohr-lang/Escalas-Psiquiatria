@@ -413,3 +413,70 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 @media (max-width: 560px) { .user-email { display: none; } }
 #accessAdmin .card { margin-bottom: 18px; }
 .access-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+
+/* ---------- Revisão 15: painel e paciente ---------- */
+.save-notice { background: var(--accent-soft); color: var(--ink); }
+#picker, #clinPicker { display: block; }
+.pick-group-title { margin-top: 4px; }
+
+/* barra fixa no rodapé dos seletores de escalas */
+.pick-bar {
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 8px -20px 0; padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.96); border-top: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+.pick-summary { flex: 1; color: var(--ink-3); font-weight: 500; }
+.pick-summary.on { color: var(--ink); font-weight: 650; }
+.pick-bar .btn { min-width: 140px; }
+@media (max-width: 560px) { .pick-bar { margin: 8px -16px 0; padding: 10px 16px; } .pick-bar .btn { flex: 1; } }
+
+/* link criado */
+.new-link-title { font-weight: 650; color: var(--ok, #1d7a46); margin: 14px 0 8px; }
+.btn.whatsapp { background: #1f9d55; border-color: #1f9d55; color: #fff; }
+.btn.whatsapp:hover { background: #198347; }
+
+/* abas, filtros e lista */
+.tabs { display: inline-flex; gap: 4px; background: #e9ecea; padding: 4px; border-radius: 10px; }
+.tab { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; font: inherit; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.tab.active { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 12px; }
+.filters input[type=search] { flex: 1 1 220px; max-width: 340px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; }
+.chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-btn { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 0.9rem; cursor: pointer; color: var(--ink-2); }
+.chip-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip-btn .count { margin-left: 6px; font-size: 0.8rem; opacity: 0.75; }
+.app-item.unseen { border-left: 4px solid var(--accent); }
+.badge.new { background: var(--accent); color: #fff; margin-left: 4px; }
+.expiry { font-size: 0.82rem; color: var(--ink-3); margin-top: 2px; }
+.expiry.gone { color: var(--danger); }
+.linklike { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.app-item .title .linklike { color: var(--ink); font-weight: 650; text-decoration-color: var(--line); }
+.latest { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* paciente: evolução */
+.patient-card { margin-bottom: 18px; }
+.evo { display: grid; gap: 10px; margin: 12px 0; }
+.evo-row { display: grid; grid-template-columns: 170px 200px 1fr; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.evo-chart { display: flex; flex-direction: column; gap: 2px; }
+.evo-delta { font-size: 0.85rem; font-weight: 600; color: var(--ink-2); }
+.spark { width: 160px; height: 44px; }
+.spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.spark circle { fill: var(--accent); }
+.evo-points { display: flex; gap: 6px; flex-wrap: wrap; }
+.evo-pt { border: 0; cursor: pointer; font: inherit; font-size: 0.8rem; text-align: left; }
+.evo-date { font-weight: 700; }
+.patient-apps { margin: 8px 0 0; padding-left: 18px; }
+.patient-apps li { margin: 4px 0; }
+@media (max-width: 760px) { .evo-row { grid-template-columns: 1fr; gap: 6px; } }
+
+/* paciente (página de resposta) */
+.lead { font-size: 1.08rem; }
+.intro-list { list-style: none; padding: 0; margin: 12px 0; }
+.intro-list li { padding: 8px 0; border-top: 1px solid var(--line); }
+.intro-list li:last-child { border-bottom: 1px solid var(--line); }
+.resume-note { background: var(--ok-soft, #e6f4ec); padding: 10px 12px; border-radius: 10px; }
+.btn.big { padding: 14px 28px; font-size: 1.05rem; }
+.step-of { margin: 10px 0 -6px; }
+.progress > div { transition: width .25s ease; }

@@ -6,7 +6,9 @@
 
   const LEGACY_STORE = 'aplicacoes';
   let STORE = LEGACY_STORE; // no modo Google: 'aplicacoes:<conta>' (cada médico com a sua lista)
-  const KEEP_DAYS = 30; // resultados guardados por até 30 dias
+  // Os resultados ficam guardados até o médico apagá-los (para acompanhar a evolução de cada paciente).
+  // KEEP_DAYS vale só para a lista de itens apagados, que impede um aparelho de "ressuscitar" o que outro apagou.
+  const KEEP_DAYS = 365;
   const POLL_MS = 5000;
   let apps = [];
   let openId = null;
@@ -32,8 +34,7 @@
         sessionStorage.removeItem(STORE);
       }
     } catch {}
-    const limit = Date.now() - KEEP_DAYS * 864e5;
-    return list.filter((a) => a && a.createdAt >= limit);
+    return list.filter((a) => a && a.id && a.createdAt);
   }
   function persist(skipSync) {
     try { localStorage.setItem(STORE, JSON.stringify(apps)); } catch {}
@@ -58,10 +59,9 @@
   // ------------------------------------------------------------ cofre (modo Google): sincroniza entre aparelhos
   // Junta duas listas: união por id; quando as duas têm o mesmo item, fica a que já tem resultado.
   function merge(a, b, removed) {
-    const limit = Date.now() - KEEP_DAYS * 864e5;
     const map = new Map();
     for (const x of [...a, ...b]) {
-      if (!x || !x.id || removed[x.id] || !(x.createdAt >= limit)) continue;
+      if (!x || !x.id || removed[x.id] || !x.createdAt) continue;
       const cur = map.get(x.id);
       if (!cur) { map.set(x.id, x); continue; }
       const pick = cur.result ? cur : x.result ? x : cur.status === 'pending' ? x : cur;
@@ -406,10 +406,22 @@
         el('div', { class: 'scale-picker' }, list.map((id) => {
           const s = SCALES[id];
           return el('label', { class: 'pick' },
-            el('input', { type: 'checkbox', value: id }),
+            el('input', { type: 'checkbox', value: id, onchange: updatePickBars }),
             el('strong', { text: s.short }),
             el('span', { class: 'meta', text: `${s.topic} · ${itemsText(s)} · ~${s.minutes} min` }));
         }))));
+    });
+  }
+
+  /** Barra fixa no rodapé dos seletores: quantas escalas e o tempo estimado. */
+  function updatePickBars() {
+    [['picker', 'pickSummary', 'para o paciente'], ['clinPicker', 'clinPickSummary', '']].forEach(([box, out, tail]) => {
+      const ids = [...document.querySelectorAll(`#${box} input:checked`)].map((i) => i.value);
+      const min = ids.reduce((t, id) => t + (SCALES[id].minutes || 0), 0);
+      $(out).textContent = ids.length
+        ? `${ids.length === 1 ? '1 escala' : ids.length + ' escalas'} · cerca de ${min} min${tail ? ' ' + tail : ''}`
+        : 'Nenhuma escala selecionada';
+      $(out).classList.toggle('on', !!ids.length);
     });
   }
 
@@ -528,6 +540,7 @@
     clinDraft = null;
     $('clinLabel').value = '';
     document.querySelectorAll('#clinPicker input:checked').forEach((i) => (i.checked = false));
+    updatePickBars();
     $('clinForm').replaceChildren();
     $('clinCard').classList.remove('hidden');
     openResult(a.id);
@@ -557,8 +570,10 @@
       persist();
       $('label').value = '';
       document.querySelectorAll('#picker input:checked').forEach((i) => (i.checked = false));
+      updatePickBars();
       showNewLink(a);
       renderList();
+      $('newLink').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } catch (err) {
       if (err.message !== 'unauthorized') msg.textContent = err.message;
     } finally {
@@ -574,10 +589,11 @@
   function showNewLink(a) {
     const link = linkFor(a);
     $('newLink').replaceChildren(
+      el('div', { class: 'new-link-title', text: `✓ Link criado${a.label ? ' para ' + a.label : ''}` }),
       el('div', { class: 'linkbox' },
         el('code', { text: link }),
-        el('button', { class: 'btn primary', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link'),
-        el('a', { class: 'btn', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp')
+        el('a', { class: 'btn whatsapp', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp'),
+        el('button', { class: 'btn', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link')
       ),
       el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${fmtDuration(a.expiresAt - a.createdAt)} e pode ser respondido uma única vez. O paciente pode responder quando quiser nesse prazo; ${mode === 'google' ? 'os resultados aparecem no seu painel, em qualquer aparelho em que você entrar.' : 'os resultados aparecem aqui quando você abrir o painel neste navegador, mesmo que o tenha fechado.'}` })
     );
@@ -592,24 +608,209 @@
     return el('span', { class: 'badge pending', text: 'Aguardando paciente' });
   }
 
+  // ------------------------------------------------------------ prazos, filtros e pacientes
+  const DAY = 864e5;
+  function expiryText(a) {
+    if (a.kind === 'clin' || a.result) return '';
+    if (a.status === 'missing' || (a.expiresAt && a.expiresAt < Date.now())) return 'link expirado';
+    if (!a.expiresAt) return '';
+    const ms = a.expiresAt - Date.now();
+    if (ms < DAY) return `expira em ${Math.max(1, Math.round(ms / 3600e3))} h`;
+    const d = Math.round(ms / DAY);
+    return d === 1 ? 'expira em 1 dia' : `expira em ${d} dias`;
+  }
+  /** Chave do paciente: a identificação sem acentos, maiúsculas ou espaços repetidos. */
+  const patientKey = (label) => String(label || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const isPending = (a) => !a.result && a.kind !== 'clin' && a.status === 'pending' && !(a.expiresAt && a.expiresAt < Date.now());
+
+  let listTab = 'apps';
+  let listFilter = 'all';
+  let listQuery = '';
+  const FILTERS = [
+    ['all', 'Todas', () => true],
+    ['new', 'Novas', (a) => a.unseen],
+    ['pending', 'Aguardando', isPending],
+    ['done', 'Respondidas', (a) => !!a.result],
+  ];
+  $('listSearch').addEventListener('input', (e) => { listQuery = patientKey(e.target.value); renderList(); });
+  $('tabApps').addEventListener('click', () => { listTab = 'apps'; renderList(); });
+  $('tabPatients').addEventListener('click', () => { listTab = 'patients'; renderList(); });
+
   function renderList() {
     const list = $('list');
     $('clearAllBtn').classList.toggle('hidden', !apps.length);
+    $('tabApps').classList.toggle('active', listTab === 'apps');
+    $('tabPatients').classList.toggle('active', listTab === 'patients');
+    $('filters').classList.toggle('hidden', !apps.length);
+    $('filterChips').classList.toggle('hidden', listTab !== 'apps');
+    list.classList.toggle('hidden', listTab !== 'apps');
+    $('patientList').classList.toggle('hidden', listTab !== 'patients');
+    renderPatientNames();
+    refreshPatient();
+    if (listTab === 'patients') { renderPatients(); return; }
     if (!apps.length) {
-      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda.' }));
+      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda. Comece em “Escalas de autorrelato” ou “Escalas preenchidas pelo médico”.' }));
       return;
     }
-    list.replaceChildren(...apps.map((a) => el('div', { class: 'card app-item' },
-      el('div', null,
-        el('div', { class: 'title' }, a.label || 'Paciente sem identificação', ' ', statusBadge(a)),
-        el('div', { class: 'scales', text: `${a.scales.map((s) => SCALES[s].short).join(' · ')} — ${a.kind === 'clin' ? 'preenchida' : 'criado'} em ${fmtTime(a.createdAt)}${a.kind === 'clin' ? '' : a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` })
-      ),
-      el('div', { class: 'btn-row' },
-        a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
-        !a.result && a.status === 'pending' ? el('button', { class: 'btn sm', type: 'button', onclick: () => copy(linkFor(a), 'Link copiado!') }, 'Copiar link') : null,
-        el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar')
-      )
-    )));
+    $('filterChips').replaceChildren(...FILTERS.map(([id, label, fn]) => {
+      const n = apps.filter(fn).length;
+      return el('button', { class: 'chip-btn' + (listFilter === id ? ' active' : ''), type: 'button', onclick: () => { listFilter = id; renderList(); } },
+        label, id === 'all' ? null : el('span', { class: 'count', text: String(n) }));
+    }));
+    const fn = FILTERS.find((f) => f[0] === listFilter)[2];
+    const shown = apps.filter((a) => fn(a) && (!listQuery || patientKey(a.label).includes(listQuery)));
+    if (!shown.length) {
+      list.replaceChildren(el('div', { class: 'empty', text: 'Nada encontrado com esse filtro.' }));
+      return;
+    }
+    list.replaceChildren(...shown.map((a) => {
+      const exp = expiryText(a);
+      return el('div', { class: 'card app-item' + (a.unseen ? ' unseen' : '') },
+        el('div', null,
+          el('div', { class: 'title' },
+            a.label ? el('button', { class: 'linklike', type: 'button', title: 'Ver o paciente e a evolução', onclick: () => openPatient(patientKey(a.label)) }, a.label) : 'Paciente sem identificação',
+            ' ', statusBadge(a), a.unseen ? el('span', { class: 'badge new', text: 'Nova' }) : null),
+          el('div', { class: 'scales', text: `${a.scales.map((x) => SCALES[x].short).join(' · ')} — ${a.kind === 'clin' ? 'preenchida' : 'criado'} em ${fmtTime(a.createdAt)}${a.kind === 'clin' ? '' : a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` }),
+          exp ? el('div', { class: 'expiry' + (exp === 'link expirado' ? ' gone' : ''), text: exp }) : null
+        ),
+        el('div', { class: 'btn-row' },
+          a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
+          isPending(a) ? el('button', { class: 'btn sm', type: 'button', onclick: () => copy(linkFor(a), 'Link copiado!') }, 'Copiar link') : null,
+          el('button', { class: 'btn ghost sm', type: 'button', title: 'Abre o formulário com o mesmo paciente e as mesmas escalas', onclick: () => resend(a) }, a.kind === 'clin' ? 'Preencher de novo' : 'Reenviar'),
+          el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar')
+        )
+      );
+    }));
+  }
+
+  /** Abre o formulário já preenchido com o mesmo paciente e as mesmas escalas. */
+  function resend(a, scalesOverride) {
+    const clin = a.kind === 'clin';
+    showMode(clin ? 'clin' : 'self');
+    $(clin ? 'clinLabel' : 'label').value = a.label || '';
+    const box = clin ? 'clinPicker' : 'picker';
+    const ids = scalesOverride || a.scales;
+    document.querySelectorAll(`#${box} input`).forEach((i) => (i.checked = ids.includes(i.value)));
+    $('newLink').replaceChildren();
+    updatePickBars();
+    $(clin ? 'clinPickBar' : 'pickBar').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(clin ? 'Mesmo paciente e escalas marcados. Clique em Preencher.' : 'Mesmo paciente e escalas marcados. Confira e clique em Gerar link.');
+  }
+
+  function renderPatientNames() {
+    const seen = new Map();
+    apps.forEach((a) => { const k = patientKey(a.label); if (k && !seen.has(k)) seen.set(k, a.label.trim()); });
+    $('patientNames').replaceChildren(...[...seen.values()].map((v) => el('option', { value: v })));
+  }
+
+  /** Agrupa as aplicações por paciente (identificação igual, sem diferenciar acentos e maiúsculas). */
+  function patients() {
+    const map = new Map();
+    for (const a of apps) {
+      const k = patientKey(a.label);
+      if (!k) continue;
+      if (!map.has(k)) map.set(k, { key: k, label: a.label.trim(), apps: [] });
+      map.get(k).apps.push(a);
+    }
+    return [...map.values()].map((p) => ({ ...p, last: Math.max(...p.apps.map((a) => a.createdAt)) })).sort((x, y) => y.last - x.last);
+  }
+
+  function renderPatients() {
+    const box = $('patientList');
+    const list = patients().filter((p) => !listQuery || p.key.includes(listQuery));
+    if (!list.length) {
+      box.replaceChildren(el('div', { class: 'empty', text: apps.length ? 'Nenhum paciente encontrado. Os pacientes aparecem aqui quando você preenche a identificação ao aplicar uma escala.' : 'Nenhum paciente ainda.' }));
+      return;
+    }
+    box.replaceChildren(...list.map((p) => {
+      const done = p.apps.filter((a) => a.result);
+      const pend = p.apps.filter(isPending).length;
+      const latest = latestScores(p);
+      return el('div', { class: 'card app-item' },
+        el('div', null,
+          el('div', { class: 'title' }, p.label, p.apps.some((a) => a.unseen) ? el('span', { class: 'badge new', text: 'Nova' }) : null),
+          el('div', { class: 'scales', text: `${done.length === 1 ? '1 resultado' : done.length + ' resultados'}${pend ? ` · ${pend} aguardando` : ''} · última atividade em ${fmtTime(p.last)}` }),
+          latest.length ? el('div', { class: 'latest' }, latest.slice(0, 4).map((x) => el('span', { class: `badge l${x.level}`, text: `${SCALES[x.sid].short} ${x.short}` }))) : null
+        ),
+        el('div', { class: 'btn-row' }, el('button', { class: 'btn primary sm', type: 'button', onclick: () => openPatient(p.key) }, 'Ver evolução')));
+    }));
+  }
+
+  /** Pontos de cada escala de um paciente, do mais antigo ao mais recente. */
+  function series(p) {
+    const out = new Map();
+    p.apps.filter((a) => a.result).sort((x, y) => new Date(x.result.submittedAt) - new Date(y.result.submittedAt)).forEach((a) => {
+      a.result.scales.filter((sid) => SCALES[sid]).forEach((sid) => {
+        let sc;
+        try { sc = SCALES[sid].score(a.result.answers[sid] || {}); } catch { return; }
+        const head = String(sc.headline);
+        const m = /^(-?\d+(?:[.,]\d+)?)(?=\s|$|\s*[—/(])/.exec(head);
+        if (!out.has(sid)) out.set(sid, []);
+        out.get(sid).push({ id: a.id, at: new Date(a.result.submittedAt).getTime(), head, short: head.split(' — ')[0], value: m ? Number(m[1].replace(',', '.')) : null, level: sc.level || 0 });
+      });
+    });
+    return [...ORDER, ...CLIN_ORDER].filter((sid) => out.has(sid)).map((sid) => ({ sid, points: out.get(sid) }));
+  }
+  function latestScores(p) {
+    return series(p).map(({ sid, points }) => ({ sid, ...points[points.length - 1] }));
+  }
+
+  /** Gráfico pequeno (SVG) da pontuação ao longo do tempo. */
+  function sparkline(points) {
+    const vals = points.map((x) => x.value);
+    const w = 160, h = 44, pad = 5;
+    const min = Math.min(...vals), max = Math.max(...vals);
+    const span = max - min || 1;
+    const xy = vals.map((v, i) => [pad + (i * (w - 2 * pad)) / Math.max(1, vals.length - 1), h - pad - ((v - min) / span) * (h - 2 * pad)]);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.setAttribute('class', 'spark');
+    svg.setAttribute('aria-hidden', 'true');
+    const line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('points', xy.map((p) => p.join(',')).join(' '));
+    svg.append(line);
+    xy.forEach(([x, y]) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 2.6); svg.append(c); });
+    return svg;
+  }
+  const fmtNum = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
+  const fmtDate = (ts) => new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+  let openPatientKey = null;
+  function openPatient(key, quiet) {
+    const p = patients().find((x) => x.key === key);
+    const view = $('patientView');
+    if (!p) { openPatientKey = null; view.replaceChildren(); return; }
+    openPatientKey = key;
+    const ser = series(p);
+    const rows = ser.map(({ sid, points }) => {
+      const nums = points.filter((x) => x.value !== null);
+      const first = nums[0], last = nums[nums.length - 1];
+      const delta = nums.length >= 2 ? last.value - first.value : null;
+      return el('div', { class: 'evo-row' },
+        el('div', { class: 'evo-name' }, el('strong', { text: SCALES[sid].short }), el('span', { class: 'muted small', text: points.length === 1 ? ' 1 aplicação' : ` ${points.length} aplicações` })),
+        nums.length >= 2 ? el('div', { class: 'evo-chart' }, sparkline(nums),
+          el('div', { class: 'evo-delta', text: `${fmtNum(first.value)} → ${fmtNum(last.value)} (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtNum(Math.abs(delta))})` })) : el('div', { class: 'evo-chart muted small', text: nums.length ? 'Evolução aparece a partir da 2ª aplicação' : '' }),
+        el('div', { class: 'evo-points' }, points.slice(-6).map((x) => el('button', { class: `evo-pt badge l${x.level}`, type: 'button', title: x.head, onclick: () => openResult(x.id) },
+          el('span', { class: 'evo-date', text: fmtDate(x.at) }), ' ', x.short.length > 42 ? x.short.slice(0, 40) + '…' : x.short))));
+    });
+    const sorted = [...p.apps].sort((x, y) => y.createdAt - x.createdAt);
+    const lastSelf = sorted.find((a) => a.kind !== 'clin');
+    const lastClin = sorted.find((a) => a.kind === 'clin');
+    view.replaceChildren(el('div', { class: 'card patient-card' },
+      el('div', { class: 'result-actions' },
+        el('h2', { class: 'm0', text: p.label }),
+        el('div', { class: 'btn-row m0' },
+          lastSelf ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend(lastSelf) }, 'Reenviar escalas') : el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend({ label: p.label, scales: [] }) }, 'Enviar escalas'),
+          lastClin ? el('button', { class: 'btn sm', type: 'button', onclick: () => resend(lastClin) }, 'Preencher de novo') : null,
+          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openPatientKey = null; view.replaceChildren(); } }, 'Fechar'))),
+      el('p', { class: 'muted small', text: `${p.apps.length === 1 ? '1 aplicação' : p.apps.length + ' aplicações'} · desde ${fmtDate(Math.min(...p.apps.map((a) => a.createdAt)))}. Clique numa data para ver o resultado completo.` }),
+      rows.length ? el('div', { class: 'evo' }, rows) : el('div', { class: 'empty', text: 'Ainda não há resultados deste paciente.' }),
+      el('details', { class: 'items' }, el('summary', { text: 'Todas as aplicações' }),
+        el('ul', { class: 'patient-apps' }, sorted.map((a) => el('li', null,
+          `${fmtTime(a.createdAt)} — ${a.scales.map((x) => SCALES[x].short).join(', ')} — `,
+          a.result ? el('button', { class: 'linklike', type: 'button', onclick: () => openResult(a.id) }, 'ver resultado') : statusBadge(a)))))));
+    if (!quiet) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   async function remove(id) {
@@ -688,9 +889,12 @@
     }
   }
 
+  function refreshPatient() {
+    if (openPatientKey) openPatient(openPatientKey, true);
+  }
   function updateTitle() {
     const n = apps.filter((a) => a.unseen).length;
-    document.title = (n ? `(${n}) ` : '') + 'Escalas — Painel do médico';
+    document.title = (n ? `(${n}) ` : '') + 'Escalas Psiq';
   }
 
   // ------------------------------------------------------------ resultados
@@ -926,6 +1130,7 @@
       if (!me.authed) return showLogin();
       if (mode !== 'google') { apps = load(); return showMain(); }
       user = me.user;
+      if (!$('fromName').value && user.name) { $('fromName').value = user.name; try { localStorage.setItem('nomeMedico', user.name); } catch {} }
       $('userEmail').textContent = user.email;
       $('userEmail').classList.remove('hidden');
       STORE = 'aplicacoes:' + user.id;

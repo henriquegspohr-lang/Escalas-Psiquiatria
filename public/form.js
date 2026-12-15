@@ -14,6 +14,15 @@
   function create(scale, a, onChange = () => {}, opts = {}) {
     const nodes = [];
     const rating = !!opts.rating; // modo rápido do médico: notas em linha + descrição da escolhida
+    const autoAdvance = !!opts.autoAdvance; // paciente: ao responder, rola até a próxima pergunta
+
+    /** Rola suavemente até a próxima pergunta visível (ou até o botão de avançar, se era a última). */
+    function goNext(box) {
+      const all = [...document.querySelectorAll('.q')].filter((n) => !n.classList.contains('hidden') && !n.closest('.hidden'));
+      const next = all.slice(all.indexOf(box) + 1).find((n) => a[n.dataset.key] === undefined) || null;
+      const target = next || document.getElementById('nextBtn');
+      if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: next ? 'center' : 'end' }), 220);
+    }
 
     function sectionItems(si) {
       const out = [];
@@ -85,7 +94,11 @@
         const longLabels = opts.some((o) => o.label.length > 28);
         box.append(el('div', { class: 'opts' + (longLabels ? '' : ' row'), role: 'radiogroup' },
           opts.map((o) => el('label', { class: 'opt' },
-            el('input', { type: 'radio', name, value: o.v, checked: a[k] === o.v, onchange: () => setAnswer(k, o.v) }),
+            el('input', { type: 'radio', name, value: o.v, checked: a[k] === o.v, onchange: () => {
+              const first = a[k] === undefined;
+              setAnswer(k, o.v);
+              if (autoAdvance && first && !item.other) goNext(box);
+            } }),
             el('span', { text: o.label })
           ))
         ));
@@ -199,10 +212,10 @@
     }
 
     /** Marca em vermelho o que falta e devolve a lista de chaves faltantes. */
-    function check() {
+    function check(firstOnly) {
       const miss = missing(scale, a);
       document.querySelectorAll(`[id^="q_${scale.id}_"].missing`).forEach((n) => n.classList.remove('missing'));
-      miss.forEach((k) => document.getElementById(`q_${scale.id}_${k}`)?.classList.add('missing'));
+      (firstOnly ? miss.slice(0, 1) : miss).forEach((k) => document.getElementById(`q_${scale.id}_${k}`)?.classList.add('missing'));
       if (miss.length) document.getElementById(`q_${scale.id}_${miss[0]}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return miss;
     }

@@ -209,9 +209,12 @@ console.log('✓ pontuação');
     pat.on('pageerror', (e) => errors.push('paciente: ' + e.message));
     pat.on('console', (m) => m.type() === 'error' && errors.push('paciente console: ' + m.text()));
     await pat.goto(link);
+    assert.match(await pat.textContent('#app'), /Pode parar e continuar depois/);
     await pat.click('text=Começar');
+    assert.match(await pat.textContent('#stepLabel'), /^Faltam \d+ perguntas$/);
     await pat.click('#nextBtn');
     await pat.waitForSelector('#navMsg:has-text("Faltam")');
+    assert.strictEqual(await pat.locator('.q.missing').count(), 1, 'só a primeira pendente fica em vermelho');
     for (const sid of E.ORDER) {
       const scale = E.SCALES[sid];
       await pat.waitForSelector(`h1:has-text("${scale.name.split(' — ')[0]}")`);
@@ -343,6 +346,39 @@ console.log('✓ pontuação');
     const id = require('crypto').createHash('sha256').update('escalas-id:' + link.split('#')[1]).digest('base64url').slice(0, 16);
     const r = await fetch(base + '/api/p/' + id);
     assert.strictEqual(r.status, 404, 'servidor deveria ter apagado o link após o médico ler');
+
+    // pacientes e evolução: aplicação antiga (60 dias) do mesmo paciente continua guardada e entra no gráfico
+    await doc.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem('aplicacoes'));
+      const t = Date.now() - 60 * 864e5;
+      const ans = {}; for (let k = 1; k <= 9; k++) ans[k] = 3; ans[10] = 2;
+      list.push({ id: 'antigo1234567890', key: 'x', short: true, scales: ['phq9'], label: 'paciente  TESTE', createdAt: t, expiresAt: t + 1, status: 'received',
+        result: { v: 1, scales: ['phq9'], answers: { phq9: ans }, submittedAt: new Date(t).toISOString() } });
+      localStorage.setItem('aplicacoes', JSON.stringify(list));
+    });
+    await doc.reload();
+    await doc.waitForSelector('#mainView:not([hidden])');
+    assert.ok(await doc.isVisible('text=paciente  TESTE'), 'aplicação de 60 dias atrás continua guardada');
+    // filtros
+    await doc.click('.chip-btn:has-text("Aguardando")');
+    await doc.waitForSelector('#list .empty');
+    await doc.click('.chip-btn:has-text("Todas")');
+    await doc.fill('#listSearch', 'cgi');
+    assert.strictEqual(await doc.locator('#list .app-item').count(), 1, 'busca filtra pelo paciente');
+    await doc.fill('#listSearch', '');
+    // aba Pacientes → evolução
+    await doc.click('#tabPatients');
+    await doc.click('#patientList .app-item:has-text("Paciente Teste") button:has-text("Ver evolução")');
+    await doc.waitForSelector('.patient-card .spark');
+    assert.match(await doc.textContent('.patient-card'), /PHQ-9.*27 → 17 \(−10\)/s);
+    await doc.screenshot({ path: path.join(shots, 'medico-evolucao.png'), fullPage: true });
+    // reenviar: abre o formulário com o mesmo paciente e as mesmas escalas
+    await doc.click('.patient-card button:has-text("Reenviar escalas")');
+    await doc.waitForSelector('#newCard:not(.hidden)');
+    assert.strictEqual(await doc.inputValue('#label'), 'Paciente Teste');
+    assert.ok(await doc.isChecked('#picker input[value="phq9"]'));
+    assert.match(await doc.textContent('#pickSummary'), /escalas · cerca de \d+ min/);
+    await doc.click('#tabApps');
     // rotas do médico exigem login
     const r2 = await fetch(base + '/api/doctor/links', { method: 'POST', body: '{"scales":["phq9"]}', headers: { 'X-Requested-With': 'escalas' } });
     assert.strictEqual(r2.status, 401);

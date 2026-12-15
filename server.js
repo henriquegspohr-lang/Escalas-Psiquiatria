@@ -42,7 +42,7 @@ const OPEN_ACCESS = !GOOGLE && !PASSWORD;
 const AUTH_MODE = GOOGLE ? 'google' : PASSWORD ? 'password' : 'open';
 if (OPEN_ACCESS) console.warn('[AVISO] Sem login com Google nem DOCTOR_PASSWORD: painel do médico aberto, sem senha.');
 if (GOOGLE && !ALLOWED_EMAILS.size) console.warn('[AVISO] ALLOWED_EMAILS vazia: ninguém consegue entrar no painel.');
-const MAX_VAULT = 2 * 1024 * 1024;
+const MAX_VAULT = 8 * 1024 * 1024; // o cofre guarda o histórico inteiro; o Upstash aceita até 10 MB por requisição
 // Pedidos de acesso: quem não está em ALLOWED_EMAILS entra com o Google, fica "pendente" e um administrador
 // (os e-mails de ALLOWED_EMAILS) aprova no próprio painel. email -> { name, status, at }
 const ACCESS_KEY = 'escalas:acessos';
@@ -581,6 +581,11 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
   try {
+    // Verificação de saúde (usada por um serviço externo que acessa o site para ele não "dormir").
+    if (pathname === '/healthz') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end('ok');
+    }
     if (pathname.startsWith('/api/')) return await handleApi(req, res, pathname);
     if (pathname.startsWith('/auth/') && req.method === 'GET') return await handleAuth(req, res, pathname, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') {

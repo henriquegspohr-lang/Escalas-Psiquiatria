@@ -30,11 +30,12 @@ Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e a
 - Quando o painel do médico recebe o resultado, a cópia cifrada é **apagada do servidor**.
 - **Com login do Google (recomendado):** cada médico tem sua conta e seu **cofre cifrado**. Links, chaves e
   resultados são cifrados no navegador com a **senha do cofre** (PBKDF2-SHA256, 310 mil iterações + AES-GCM 256)
-  e só esse conteúdo cifrado vai ao servidor, para aparecer em qualquer aparelho em que o médico entrar.
+  e só esse conteúdo cifrado vai ao servidor, para aparecer em qualquer aparelho em que o médico entrar. Ficam guardados até o médico apagar,
+  o que permite ver a evolução de cada paciente (aba **Pacientes**).
   O servidor e o administrador não conseguem ler o cofre; sem a senha, ele não pode ser recuperado.
   Cada aparelho pede a senha só na primeira vez. **Sair** esquece a chave neste aparelho (o cofre continua).
 - **Sem login do Google:** os links, as chaves e os resultados ficam **só no navegador do médico**
-  (`localStorage`), por até 30 dias, e não aparecem em outro aparelho. O botão **Sair** apaga tudo deste navegador.
+  (`localStorage`), até o médico apagá-los, e não aparecem em outro aparelho. O botão **Sair** apaga tudo deste navegador.
 - O paciente pode parar e continuar depois: o progresso fica salvo no aparelho dele até o envio.
 - Cada link vale **uma única resposta** e expira em 7 dias (ajustável em `LINK_TTL_HOURS`).
 

@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const { SCALES, ORDER, sanitize, itemsText } = window.Escalas;
+  const { SCALES, ORDER, sanitize, forEachItem, isVisible, missing } = window.Escalas;
   const { el } = window.UI;
   const app = document.getElementById('app');
   const stepLabel = document.getElementById('stepLabel');
@@ -22,6 +22,26 @@
 
   function save() {
     try { localStorage.setItem(storeKey, JSON.stringify({ answers, step, savedAt: Date.now() })); } catch {}
+    updateProgress();
+  }
+
+  /** Perguntas visíveis e quantas ainda faltam, somando todos os questionários do link. */
+  function counts() {
+    let total = 0, left = 0;
+    for (const s of scales) {
+      const a = answers[s.id] || {};
+      forEachItem(s, (item) => { if (isVisible(item, a)) total++; });
+      left += missing(s, a).length;
+    }
+    return { total, left: Math.min(left, total) };
+  }
+  const plural = (n, um, varios) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+  function updateProgress() {
+    if (step < 0 || !scales.length) return;
+    const { total, left } = counts();
+    const bar = document.querySelector('.progress > div');
+    if (bar) bar.style.width = `${total ? ((total - left) / total) * 100 : 0}%`;
+    stepLabel.textContent = left ? `Faltam ${plural(left, 'pergunta', 'perguntas')}` : 'Tudo respondido';
   }
 
   async function init() {
@@ -70,13 +90,18 @@
   function renderIntro() {
     stepLabel.textContent = '';
     const minutes = scales.reduce((s, x) => s + x.minutes, 0);
+    const { total, left } = counts();
+    const started = left < total;
     app.replaceChildren(
       el('div', { class: 'card' },
-        el('h1', { text: 'Olá!' }),
-        el('p', { text: `${from || 'Seu médico'} pediu que você responda ${scales.length === 1 ? 'a um questionário' : `a ${scales.length} questionários`}. Leva cerca de ${minutes} minutos.` }),
-        el('ul', null, scales.map((s) => el('li', { text: `${s.short} (${itemsText(s)})` }))),
+        el('h1', { text: started ? 'Bem-vindo de volta!' : 'Olá!' }),
+        el('p', { class: 'lead' }, from ? el('strong', { text: from }) : 'Seu médico',
+          ` pediu que você responda ${scales.length === 1 ? 'a um questionário' : `a ${scales.length} questionários`}, com cerca de ${minutes} minutos no total.`),
+        started ? el('p', { class: 'resume-note', text: `Suas respostas anteriores foram guardadas. Faltam ${plural(left, 'pergunta', 'perguntas')}.` }) : null,
+        el('ul', { class: 'intro-list' }, scales.map((s, i) => el('li', null, el('span', { text: `Questionário ${i + 1}` }), el('span', { class: 'muted small', text: ` · ${s.short} · cerca de ${s.minutes} min` })))),
+        el('div', { class: 'notice' }, el('strong', { text: 'Pode parar e continuar depois. ' }), 'Suas respostas ficam salvas neste celular até você enviar; é só abrir o mesmo link de novo.'),
         el('p', { class: 'muted small', text: (scales.every((s) => s.forParents) ? 'Não existem respostas certas ou erradas: responda com sinceridade, pensando em como a criança geralmente se comporta.' : 'Não existem respostas certas ou erradas: responda com sinceridade, pensando em como você tem se sentido.') + ' Suas respostas são enviadas de forma criptografada diretamente ao seu médico e não ficam gravadas neste site.' }),
-        el('div', { class: 'btn-row' }, el('button', { class: 'btn primary', onclick: () => { step = 0; save(); render(); } }, 'Começar'))
+        el('div', { class: 'btn-row' }, el('button', { class: 'btn primary big', onclick: () => { if (step < 0) step = 0; save(); render(); } }, started ? 'Continuar' : 'Começar'))
       )
     );
   }
@@ -84,13 +109,13 @@
   let form = null;
 
   function renderScale(scale) {
-    stepLabel.textContent = `${step + 1} de ${scales.length}`;
     const nodes = [];
-    nodes.push(el('div', { class: 'progress' }, el('div', { style: `width:${(step / scales.length) * 100}%` })));
+    nodes.push(el('div', { class: 'progress' }, el('div')));
+    if (scales.length > 1) nodes.push(el('div', { class: 'step-of muted small', text: `Questionário ${step + 1} de ${scales.length}` }));
     nodes.push(el('h1', { text: scale.name }));
     if (scale.instructions) nodes.push(el('div', { class: 'notice', text: scale.instructions }));
     if (scale.scaleHint) nodes.push(el('div', { class: 'scale-hint', text: 'Escala: ' + scale.scaleHint }));
-    form = window.ScaleForm.create(scale, answers[scale.id], save);
+    form = window.ScaleForm.create(scale, answers[scale.id], save, { autoAdvance: true });
     nodes.push(...form.nodes);
     if (scale.source) nodes.push(el('p', { class: 'scale-source', text: 'Fonte: ' + scale.source }));
 
@@ -102,13 +127,14 @@
     nodes.push(el('p', { class: 'small muted', id: 'navMsg', style: 'margin-top:10px' }));
     app.replaceChildren(...nodes);
     form.refresh();
+    updateProgress();
   }
 
   function next() {
-    const miss = form.check();
+    const miss = form.check(true);
     const msg = document.getElementById('navMsg');
     if (miss.length) {
-      msg.textContent = miss.length === 1 ? 'Falta responder 1 pergunta (destacada em vermelho).' : `Faltam ${miss.length} perguntas (destacadas em vermelho).`;
+      msg.textContent = miss.length === 1 ? 'Falta responder 1 pergunta: ela está destacada em vermelho.' : `Faltam ${miss.length} perguntas nesta página. Levamos você até a próxima.`;
       return;
     }
     msg.textContent = '';

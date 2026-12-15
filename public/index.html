@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>Escalas — Painel do médico</title>
+  <title>Escalas Psiq</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="inner">
-      <div class="brand"><div class="brand-mark">Ψ</div><span>Escalas — Painel do médico</span></div>
+      <div class="brand"><div class="brand-mark">Ψ</div><span>Escalas Psiq</span></div>
       <div class="spacer"></div>
       <span class="user-email small hidden" id="userEmail"></span>
       <button class="btn ghost sm hidden" id="logoutBtn" type="button">Sair</button>
@@ -59,8 +59,8 @@
   </main>
 
   <main class="wrap" id="mainView" hidden>
-    <div class="notice warn no-print save-notice" id="saveNotice">
-      <div><span class="hidden" id="vaultNotice"><strong>Resultados guardados no seu cofre cifrado.</strong> <span class="long">Os links e resultados aparecem em qualquer aparelho em que você entrar com sua conta (a senha do cofre é pedida só na primeira vez em cada aparelho), por até 30 dias. Só você consegue lê-los. Copie para o prontuário o que precisar.</span><span class="short">No seu cofre cifrado, por até 30 dias.</span></span><span id="localNotice"><strong>Resultados guardados só neste navegador.</strong> <span class="long">Você pode fechar o navegador: os links e resultados continuam aqui, neste computador e neste navegador, por até 30 dias (não aparecem em outro aparelho). Copie para o prontuário o que precisar e use o painel apenas em um computador pessoal.</span><span class="short">Resultados guardados só neste navegador, por até 30 dias.</span></span><span class="hidden persist-warn" id="persistWarn"><strong>Atenção:</strong> o servidor está sem armazenamento persistente — links ainda não respondidos se perdem se ele reiniciar ou “dormir”.</span></div>
+    <div class="notice no-print save-notice" id="saveNotice">
+      <div><span class="hidden" id="vaultNotice"><strong>Seus resultados ficam no cofre cifrado.</strong> <span class="long">Aparecem em qualquer aparelho em que você entrar e ficam guardados até você apagar, para acompanhar a evolução de cada paciente. Só você consegue lê-los.</span><span class="short">Resultados no seu cofre cifrado, até você apagar.</span></span><span id="localNotice"><strong>Resultados guardados neste navegador.</strong> <span class="long">Ficam neste computador e neste navegador até você apagar (não aparecem em outro aparelho). Use o painel num computador pessoal.</span><span class="short">Resultados guardados neste navegador.</span></span><span class="hidden persist-warn" id="persistWarn"><strong>Atenção:</strong> o servidor está sem armazenamento persistente — links ainda não respondidos se perdem se ele reiniciar ou “dormir”.</span></div>
       <button class="btn ghost sm" type="button" id="noticeOk">Entendi</button>
     </div>
 
@@ -87,8 +87,8 @@
       <p class="muted small">O paciente responde pelo celular, em um link que você envia.</p>
       <div class="field-row">
         <label class="field">
-          <span>Identificação do paciente <span class="muted small">(opcional — fica só neste navegador)</span></span>
-          <input type="text" id="label" maxlength="80" placeholder="Ex.: iniciais ou nº do prontuário">
+          <span>Paciente <span class="muted small">(use sempre a mesma identificação para ver a evolução)</span></span>
+          <input type="text" id="label" maxlength="80" list="patientNames" autocomplete="off" placeholder="Ex.: iniciais ou nº do prontuário">
         </label>
         <label class="field">
           <span>Seu nome ou da clínica <span class="muted small">(aparece para o paciente)</span></span>
@@ -97,9 +97,10 @@
       </div>
       <p class="pick-label">Escalas que o paciente deve preencher</p>
       <div class="scale-picker" id="picker"></div>
-      <div class="btn-row">
-        <button class="btn primary" id="createBtn" type="button">Gerar link</button>
+      <div class="pick-bar" id="pickBar">
+        <span class="pick-summary" id="pickSummary">Nenhuma escala selecionada</span>
         <span class="small" id="createMsg" role="alert"></span>
+        <button class="btn primary" id="createBtn" type="button">Gerar link</button>
       </div>
       <div id="newLink"></div>
     </section>
@@ -108,14 +109,15 @@
       <h2>Escalas preenchidas pelo médico</h2>
       <p class="muted small">Preenchidas por você nesta tela. As respostas não são enviadas a lugar nenhum: ficam só neste navegador.</p>
       <label class="field">
-        <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador)</span></span>
-        <input type="text" id="clinLabel" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
+        <span>Paciente <span class="muted small">(use sempre a mesma identificação para ver a evolução)</span></span>
+        <input type="text" id="clinLabel" maxlength="80" list="patientNames" autocomplete="off" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">
       </label>
       <p class="pick-label">Escalas a preencher</p>
       <div class="scale-picker" id="clinPicker"></div>
-      <div class="btn-row">
-        <button class="btn primary" id="clinStartBtn" type="button">Preencher</button>
+      <div class="pick-bar" id="clinPickBar">
+        <span class="pick-summary" id="clinPickSummary">Nenhuma escala selecionada</span>
         <span class="small" id="clinMsg" role="alert"></span>
+        <button class="btn primary" id="clinStartBtn" type="button">Preencher</button>
       </div>
     </section>
     <section class="no-print" id="clinForm"></section>
@@ -128,14 +130,24 @@
       </div>
     </section>
 
-    <section class="no-print">
+    <datalist id="patientNames"></datalist>
+    <section class="no-print" id="listSection">
       <div class="btn-row list-head">
-        <h2 class="m0">Aplicações</h2>
+        <div class="tabs" role="tablist">
+          <button class="tab active" type="button" role="tab" id="tabApps">Aplicações</button>
+          <button class="tab" type="button" role="tab" id="tabPatients">Pacientes</button>
+        </div>
         <button class="btn ghost sm danger hidden" id="clearAllBtn" type="button">Apagar tudo</button>
       </div>
+      <div class="filters" id="filters">
+        <input type="search" id="listSearch" placeholder="Buscar paciente…" autocomplete="off" aria-label="Buscar paciente">
+        <div class="chips-row" id="filterChips"></div>
+      </div>
+      <div class="app-list hidden" id="patientList"></div>
       <div class="app-list" id="list"></div>
     </section>
 
+    <section class="no-print" id="patientView"></section>
     <section id="resultView"></section>
   </main>
 
