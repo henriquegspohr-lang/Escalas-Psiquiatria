@@ -64,7 +64,12 @@
       if (!x || !x.id || removed[x.id] || !x.createdAt) continue;
       const cur = map.get(x.id);
       if (!cur) { map.set(x.id, x); continue; }
-      const pick = cur.result ? cur : x.result ? x : cur.status === 'pending' ? x : cur;
+      let pick = cur.result ? cur : x.result ? x : cur.status === 'pending' ? x : cur;
+      // Uma edição (nome do paciente ou escalas de um link pendente) feita em outro aparelho prevalece.
+      const edited = (x.editedAt || 0) > (cur.editedAt || 0) ? x : cur;
+      if (edited !== pick && (edited.editedAt || 0) > (pick.editedAt || 0)) {
+        pick = { ...pick, label: edited.label, editedAt: edited.editedAt, ...(pick.result ? {} : { scales: edited.scales }) };
+      }
       map.set(x.id, pick);
     }
     return [...map.values()].sort((p, q) => q.createdAt - p.createdAt);
@@ -679,11 +684,83 @@
         el('div', { class: 'btn-row' },
           a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
           isPending(a) ? el('button', { class: 'btn sm', type: 'button', onclick: () => copy(linkFor(a), 'Link copiado!') }, 'Copiar link') : null,
+          el('button', { class: 'btn ghost sm', type: 'button', title: isPending(a) ? 'Corrigir o nome do paciente ou as escalas pedidas' : 'Corrigir o nome do paciente', onclick: () => editApp(a) }, 'Editar'),
           el('button', { class: 'btn ghost sm', type: 'button', title: 'Abre o formulário com o mesmo paciente e as mesmas escalas', onclick: () => resend(a) }, a.kind === 'clin' ? 'Preencher de novo' : 'Reenviar'),
           el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar')
         )
       );
     }));
+  }
+
+  /** Janela para corrigir o nome do paciente e, se o link ainda não foi respondido, as escalas pedidas. */
+  function editApp(a) {
+    const canScales = isPending(a);
+    const nameInput = el('input', { type: 'text', id: 'editLabel', maxlength: '80', autocomplete: 'off', value: a.label || '', placeholder: 'Ex.: iniciais ou nº do prontuário' });
+    const picker = el('div', { id: 'editPicker' });
+    const summary = el('span', { class: 'pick-summary' });
+    const msg = el('span', { class: 'small form-error', role: 'alert' });
+    const chosen = () => [...picker.querySelectorAll('input:checked')].map((i) => i.value);
+    const paint = () => {
+      const ids = chosen();
+      const min = ids.reduce((t, id) => t + (SCALES[id].minutes || 0), 0);
+      summary.textContent = ids.length ? `${ids.length === 1 ? '1 escala' : ids.length + ' escalas'} · cerca de ${min} min para o paciente` : 'Nenhuma escala selecionada';
+    };
+    const dlg = el('dialog', { class: 'modal', 'aria-labelledby': 'editTitle' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const save = async () => {
+      const label = nameInput.value.trim();
+      const scales = canScales ? chosen() : a.scales;
+      msg.textContent = '';
+      if (canScales && !scales.length) { msg.textContent = 'Selecione ao menos uma escala.'; return; }
+      const scalesChanged = canScales && (scales.length !== a.scales.length || scales.some((x) => !a.scales.includes(x)));
+      saveBtn.disabled = true;
+      try {
+        if (scalesChanged) await api('/api/doctor/links/' + encodeURIComponent(a.id), { method: 'PATCH', body: { scales } });
+      } catch (err) {
+        saveBtn.disabled = false;
+        if (err.message === 'unauthorized') return close();
+        msg.textContent = err.message;
+        if (err.status === 409 || err.status === 404) poll().catch(() => {});
+        return;
+      }
+      // a lista pode ter sido recarregada enquanto a janela estava aberta
+      const cur = apps.find((x) => x.id === a.id) || a;
+      cur.label = label;
+      if (scalesChanged) cur.scales = ORDER.filter((id) => scales.includes(id));
+      cur.editedAt = Date.now();
+      persist();
+      renderList();
+      close();
+      toast(scalesChanged ? 'Alterações salvas. O link continua o mesmo — não precisa reenviar.' : 'Alterações salvas.');
+    };
+    const saveBtn = el('button', { class: 'btn primary', type: 'button', onclick: save }, 'Salvar');
+    dlg.append(
+      el('div', { class: 'modal-head' },
+        el('h2', { class: 'm0', id: 'editTitle', text: 'Editar aplicação' }),
+        el('button', { class: 'btn ghost sm', type: 'button', 'aria-label': 'Fechar', onclick: close }, '✕')),
+      el('div', { class: 'modal-body' },
+        el('label', { class: 'field' }, el('span', { text: 'Paciente' }), nameInput),
+        canScales
+          ? el('div', null,
+            el('p', { class: 'pick-label', text: 'Escalas que o paciente deve preencher' }),
+            el('p', { class: 'muted small', text: 'O link continua o mesmo: se o paciente já abriu, verá as escalas novas ao abrir de novo.' }),
+            picker)
+          : el('p', { class: 'muted small', text: a.kind === 'clin' ? 'Escalas preenchidas por você não podem ser trocadas; dá para corrigir só o nome.' : 'O paciente já respondeu este link; dá para corrigir só o nome.' })),
+      el('div', { class: 'modal-foot' }, canScales ? summary : el('span', { class: 'pick-summary' }), msg,
+        el('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancelar'), saveBtn));
+    if (canScales) {
+      renderGroupedPicker(picker, ORDER, SELF_GROUPS);
+      picker.querySelectorAll('input').forEach((i) => { i.checked = a.scales.includes(i.value); });
+      picker.addEventListener('change', paint);
+      paint();
+    }
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !nameInput.getAttribute('aria-expanded')?.startsWith('t')) save(); });
+    document.body.append(dlg);
+    attachSuggest(nameInput);
+    dlg.showModal();
+    nameInput.focus();
+    nameInput.select();
   }
 
   /** Abre o formulário já preenchido com o mesmo paciente e as mesmas escalas. */

@@ -507,3 +507,21 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .suggest-text { display: flex; flex-direction: column; min-width: 0; }
 .suggest-name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .suggest-meta { font-size: 0.8rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* janela de edição */
+dialog.modal {
+  border: none; border-radius: 16px; padding: 0; width: min(760px, calc(100% - 24px)); max-height: calc(100dvh - 32px);
+  color: var(--ink); background: var(--surface); box-shadow: 0 20px 60px rgba(16, 32, 36, 0.25);
+}
+dialog.modal[open] { display: flex; flex-direction: column; }
+dialog.modal::backdrop { background: rgba(16, 32, 36, 0.45); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 10px; }
+.modal-body { padding: 4px 20px 12px; overflow-y: auto; }
+.modal-body .scale-picker { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.modal-foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px 16px;
+  border-top: 1px solid var(--line); background: var(--surface);
+}
+.modal-foot .pick-summary { margin-right: auto; color: var(--ink-2); font-size: 0.9rem; }
+.modal-foot .form-error { color: var(--danger); flex-basis: 100%; order: -1; }
+.modal-foot .form-error:empty { display: none; }

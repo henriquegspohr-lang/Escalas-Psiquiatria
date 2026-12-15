@@ -457,6 +457,17 @@ async function handleApi(req, res, pathname) {
       if (!link || !link.payload) return sendJson(res, 404, { error: 'not_found' });
       return sendJson(res, 200, link.payload);
     }
+    if (method === 'PATCH') {
+      // Corrigir as escalas de um link que o paciente ainda não respondeu (o link continua o mesmo).
+      if (!link || link.expiresAt < Date.now()) return sendJson(res, 404, { error: 'Este link expirou ou já foi recebido.' });
+      if (link.submittedAt) return sendJson(res, 409, { error: 'O paciente já respondeu este link; as escalas não podem mais ser mudadas.' });
+      const body = await readBody(req);
+      const scales = Array.isArray(body.scales) ? [...new Set(body.scales)].filter((s) => VALID_SCALES.has(s)) : [];
+      if (!scales.length) return sendJson(res, 400, { error: 'Selecione ao menos uma escala.' });
+      link.scales = scales;
+      await storeLink(m[1], link);
+      return sendJson(res, 200, { ok: true, scales });
+    }
     if (method === 'DELETE') {
       if (!link) return sendJson(res, 200, { ok: true });
       links.delete(m[1]);

@@ -457,11 +457,22 @@ console.log('✓ pontuação');
       const cr = await (await fetch(pb + '/api/doctor/links', { method: 'POST', body: '{"scales":["phq9","olbi"],"from":"Dr. Teste","id":"abcdefghijklmnop"}', headers: H })).json();
       assert.strictEqual(cr.id, 'abcdefghijklmnop');
       assert.ok(db.has('escalas:link:abcdefghijklmnop'), 'link gravado no Redis');
+      // corrigir as escalas de um link ainda não respondido
+      const ed = await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'PATCH', body: '{"scales":["phq9","nao-existe"]}', headers: H });
+      assert.strictEqual(ed.status, 200);
+      assert.deepStrictEqual((await ed.json()).scales, ['phq9']);
+      const ed0 = await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'PATCH', body: '{"scales":[]}', headers: H });
+      assert.strictEqual(ed0.status, 400, 'sem escalas é recusado');
+      await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'PATCH', body: '{"scales":["phq9","olbi"]}', headers: H });
       await stop(srv); srv = await start(); // servidor "dormiu" e acordou
       const g = await (await fetch(pb + '/api/p/abcdefghijklmnop')).json();
       assert.deepStrictEqual(g, { scales: ['phq9', 'olbi'], from: 'Dr. Teste', submitted: false });
       const sr = await fetch(pb + '/api/p/abcdefghijklmnop', { method: 'POST', body: '{"iv":"aaaaaaaaaaaaaaaa","ct":"bbbbbbbbbbbbbbbbbbbb"}', headers: { 'Content-Type': 'application/json' } });
       assert.strictEqual(sr.status, 200);
+      const edr = await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'PATCH', body: '{"scales":["gad7"]}', headers: H });
+      assert.strictEqual(edr.status, 409, 'link respondido não pode mudar de escalas');
+      const edn = await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'PATCH', body: '{"scales":["gad7"]}', headers: { ...H, 'X-Requested-With': '' } });
+      assert.strictEqual(edn.status, 403, 'edição exige o cabeçalho anti-CSRF');
       await stop(srv); srv = await start();
       const st = await (await fetch(pb + '/api/doctor/status', { method: 'POST', body: '{"ids":["abcdefghijklmnop"]}', headers: H })).json();
       assert.deepStrictEqual(st, { abcdefghijklmnop: 'submitted' }, 'login (cookie assinado) e resposta sobrevivem ao reinício');
