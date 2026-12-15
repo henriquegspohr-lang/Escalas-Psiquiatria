@@ -21,7 +21,7 @@
   }
 
   function save() {
-    try { sessionStorage.setItem(storeKey, JSON.stringify({ answers, step })); } catch {}
+    try { localStorage.setItem(storeKey, JSON.stringify({ answers, step, savedAt: Date.now() })); } catch {}
   }
 
   async function init() {
@@ -34,13 +34,19 @@
     let data;
     try {
       const r = await fetch('/api/p/' + encodeURIComponent(id), { cache: 'no-store' });
-      if (r.status === 404) return showError('Link inválido ou expirado', 'Peça um novo link ao seu médico.');
+      if (r.status === 404) {
+        try { localStorage.removeItem(storeKey); } catch {}
+        return showError('Link inválido ou expirado', 'Peça um novo link ao seu médico.');
+      }
       if (!r.ok) throw new Error();
       data = await r.json();
     } catch {
       return showError('Não foi possível carregar', 'Verifique sua conexão com a internet e recarregue a página.');
     }
-    if (data.submitted) return showError('Questionários já enviados', 'As respostas deste link já foram enviadas ao seu médico. Obrigado!');
+    if (data.submitted) {
+      try { localStorage.removeItem(storeKey); } catch {}
+      return showError('Questionários já enviados', 'As respostas deste link já foram enviadas ao seu médico. Obrigado!');
+    }
     scales = ORDER.filter((s) => data.scales.includes(s)).map((s) => SCALES[s]);
     from = typeof data.from === 'string' ? data.from : '';
     if (from) {
@@ -48,8 +54,8 @@
       document.title = `Questionários — ${from}`;
     }
     try {
-      const saved = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
-      if (saved) { answers = saved.answers || {}; step = Math.min(saved.step ?? -1, scales.length - 1); }
+      const saved = JSON.parse(localStorage.getItem(storeKey) || sessionStorage.getItem(storeKey) || 'null');
+      if (saved && (!saved.savedAt || Date.now() - saved.savedAt < 30 * 864e5)) { answers = saved.answers || {}; step = Math.min(saved.step ?? -1, scales.length - 1); }
     } catch {}
     scales.forEach((s) => (answers[s.id] = answers[s.id] || {}));
     render();
@@ -132,7 +138,7 @@
       msg.textContent = 'Não foi possível enviar. Verifique sua conexão e tente novamente — suas respostas não foram perdidas.';
       return;
     }
-    try { sessionStorage.removeItem(storeKey); } catch {}
+    try { localStorage.removeItem(storeKey); sessionStorage.removeItem(storeKey); } catch {}
     answers = {};
     stepLabel.textContent = '';
     app.replaceChildren(el('div', { class: 'card center' },

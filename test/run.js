@@ -175,9 +175,13 @@ console.log('✓ pontuação');
   const browser = await chromium.launch();
   try {
     const errors = [];
-    const doc = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
-    doc.on('pageerror', (e) => errors.push('médico: ' + e.message));
-    doc.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push('médico console: ' + m.text()));
+    const docCtx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+    const watchDoc = (pg) => {
+      pg.on('pageerror', (e) => errors.push('médico: ' + e.message));
+      pg.on('console', (m) => m.type() === 'error' && !m.text().includes('401') && errors.push('médico console: ' + m.text()));
+      return pg;
+    };
+    let doc = watchDoc(await docCtx.newPage());
     await doc.goto(base + '/');
     await doc.fill('#password', 'errada');
     await doc.click('#loginForm button');
@@ -197,6 +201,8 @@ console.log('✓ pontuação');
     const link = await doc.textContent('.linkbox code');
     assert.match(link, new RegExp('^' + base + '/r#[A-Za-z0-9_-]{22}$'), link); // link curto: /r#<chave de 22 caracteres>
     await doc.screenshot({ path: path.join(shots, 'medico-painel.png') });
+    // o médico fecha o painel antes de o paciente responder
+    await doc.close();
 
     // paciente, em outro navegador (sem cookie do médico)
     const pat = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
@@ -245,6 +251,12 @@ console.log('✓ pontuação');
     await pat.goto(link);
     await pat.waitForSelector('h1:has-text("já enviados"), h1:has-text("inválido")');
 
+    // médico reabre o painel no mesmo navegador: o link e a chave continuam lá
+    doc = watchDoc(await docCtx.newPage());
+    await doc.setViewportSize({ width: 1100, height: 900 });
+    await doc.goto(base + '/');
+    await doc.waitForSelector('#mainView:not([hidden])');
+    assert.ok(await doc.isVisible('text=Paciente Teste'), 'a aplicação deveria continuar na lista após fechar o painel');
     // médico recebe
     await doc.waitForSelector('text=Respondido', { timeout: 15000 });
     await doc.click('text=Ver resultados');
@@ -282,7 +294,7 @@ console.log('✓ pontuação');
     // escala preenchida pelo médico: sem link, nada vai ao servidor
     const reqs = [];
     doc.on('request', (r) => { if (r.method() === 'POST' && !r.url().endsWith('/api/doctor/status')) reqs.push(r.url()); });
-    await doc.click('#backHome');
+    if (await doc.isVisible('#backHome')) await doc.click('#backHome');
     await doc.click('#goClin');
     await doc.fill('#clinLabel', 'Paciente CGI');
     await doc.check('#clinPicker input[value="cgi"]');
@@ -364,6 +376,69 @@ console.log('✓ pontuação');
     console.log('✓ modo sem senha');
   } finally {
     child.kill();
+  }
+
+  // persistência: com um Redis (Upstash) simulado, links e login sobrevivem a reinícios do servidor
+  {
+    const http = require('http');
+    const db = new Map();
+    const fake = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        if (req.url !== '/pipeline' || req.headers.authorization !== 'Bearer tok') { res.writeHead(401); return res.end(); }
+        const out = JSON.parse(body).map(([cmd, ...a]) => {
+          if (cmd === 'SET') { db.set(a[0], a[1]); return { result: 'OK' }; }
+          if (cmd === 'DEL') { return { result: db.delete(a[0]) ? 1 : 0 }; }
+          if (cmd === 'MGET') return { result: a.map((k) => (db.has(k) ? db.get(k) : null)) };
+          if (cmd === 'SCAN') { const pre = a[2].replace(/\*$/, ''); return { result: ['0', [...db.keys()].filter((k) => k.startsWith(pre))] }; }
+          return { error: 'ERR unknown' };
+        });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(out));
+      });
+    });
+    await new Promise((r) => fake.listen(0, r));
+    const penv = { ...process.env, DOCTOR_PASSWORD: 'teste-123', UPSTASH_REDIS_REST_URL: `http://localhost:${fake.address().port}/`, UPSTASH_REDIS_REST_TOKEN: 'tok' };
+    const pport = 30000 + Math.floor(Math.random() * 20000);
+    penv.PORT = String(pport);
+    const pb = `http://localhost:${pport}`;
+    const start = async () => {
+      const c = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: penv, stdio: 'ignore' });
+      for (let i = 0; i < 50; i++) { try { await fetch(pb + '/api/me'); return c; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+      throw new Error('servidor não subiu');
+    };
+    const stop = (c) => new Promise((r) => { c.on('exit', r); c.kill(); });
+    let srv = await start();
+    try {
+      const me = await (await fetch(pb + '/api/me')).json();
+      assert.strictEqual(me.persistent, true);
+      assert.strictEqual(me.linkTtlHours, 168, 'prazo padrão de 7 dias');
+      const lr = await fetch(pb + '/api/login', { method: 'POST', body: '{"password":"teste-123"}', headers: { 'Content-Type': 'application/json' } });
+      const cookie = lr.headers.get('set-cookie').split(';')[0];
+      const H = { 'X-Requested-With': 'escalas', 'Content-Type': 'application/json', Cookie: cookie };
+      const cr = await (await fetch(pb + '/api/doctor/links', { method: 'POST', body: '{"scales":["phq9","olbi"],"from":"Dr. Teste","id":"abcdefghijklmnop"}', headers: H })).json();
+      assert.strictEqual(cr.id, 'abcdefghijklmnop');
+      assert.ok(db.has('escalas:link:abcdefghijklmnop'), 'link gravado no Redis');
+      await stop(srv); srv = await start(); // servidor "dormiu" e acordou
+      const g = await (await fetch(pb + '/api/p/abcdefghijklmnop')).json();
+      assert.deepStrictEqual(g, { scales: ['phq9', 'olbi'], from: 'Dr. Teste', submitted: false });
+      const sr = await fetch(pb + '/api/p/abcdefghijklmnop', { method: 'POST', body: '{"iv":"aaaaaaaaaaaaaaaa","ct":"bbbbbbbbbbbbbbbbbbbb"}', headers: { 'Content-Type': 'application/json' } });
+      assert.strictEqual(sr.status, 200);
+      await stop(srv); srv = await start();
+      const st = await (await fetch(pb + '/api/doctor/status', { method: 'POST', body: '{"ids":["abcdefghijklmnop"]}', headers: H })).json();
+      assert.deepStrictEqual(st, { abcdefghijklmnop: 'submitted' }, 'login (cookie assinado) e resposta sobrevivem ao reinício');
+      const pl = await (await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { headers: H })).json();
+      assert.deepStrictEqual(pl, { iv: 'aaaaaaaaaaaaaaaa', ct: 'bbbbbbbbbbbbbbbbbbbb' });
+      await fetch(pb + '/api/doctor/links/abcdefghijklmnop', { method: 'DELETE', headers: H });
+      assert.ok(!db.has('escalas:link:abcdefghijklmnop'), 'link apagado do Redis após o médico receber');
+      const bad = await fetch(pb + '/api/doctor/status', { method: 'POST', body: '{"ids":[]}', headers: { ...H, Cookie: 'sid=' + encodeURIComponent('9999999999999.forjado') } });
+      assert.strictEqual(bad.status, 401, 'cookie forjado é recusado');
+      console.log('✓ persistência (reinício do servidor)');
+    } finally {
+      await stop(srv);
+      fake.close();
+    }
   }
 })().catch((e) => {
   console.error(e);

@@ -31,10 +31,7 @@
   <main class="wrap" id="mainView" hidden>
     <div class="notice warn no-print save-notice" id="saveNotice">
       <div>
-        <strong>Nada fica salvo.</strong>
-        <span class="long">Os links e resultados existem só nesta aba do navegador. Ao fechá-la, tudo é apagado —
-        copie para o prontuário o que precisar. Mantenha esta aba aberta até o paciente responder.</span>
-        <span class="short">Resultados só nesta aba — copie para o prontuário antes de fechar.</span>
+        <strong>Resultados guardados só neste navegador.</strong> <span class="long">Você pode fechar o navegador: os links e resultados continuam aqui, neste computador e neste navegador, por até 30 dias (não aparecem em outro aparelho). Copie para o prontuário o que precisar e use o painel apenas em um computador pessoal.</span><span class="short">Resultados guardados só neste navegador, por até 30 dias.</span><span class="hidden persist-warn" id="persistWarn"><strong>Atenção:</strong> o servidor está sem armazenamento persistente — links ainda não respondidos se perdem se ele reiniciar ou “dormir”.</span>
       </div>
       <button class="btn ghost sm" type="button" id="noticeOk">Entendi</button>
     </div>
@@ -81,7 +78,7 @@
 
     <section class="card no-print hidden" id="clinCard">
       <h2>Escalas preenchidas pelo médico</h2>
-      <p class="muted small">Preenchidas por você nesta tela. As respostas não são enviadas a lugar nenhum: ficam só nesta aba.</p>
+      <p class="muted small">Preenchidas por você nesta tela. As respostas não são enviadas a lugar nenhum: ficam só neste navegador.</p>
       <label class="field">
         <span>Identificação do paciente <span class="muted small">(opcional — fica apenas neste navegador)</span></span>
         <input type="text" id="clinLabel" maxlength="80" placeholder="Ex.: iniciais, primeiro nome ou nº do prontuário">

@@ -5,19 +5,40 @@
   const $ = (id) => document.getElementById(id);
 
   const STORE = 'aplicacoes';
+  const KEEP_DAYS = 30; // resultados guardados neste navegador por até 30 dias
   const POLL_MS = 5000;
   let apps = load();
   let openId = null;
   let pollTimer = null;
   let openAccess = false;
 
-  // ------------------------------------------------------------ armazenamento (apenas nesta aba)
+  // ------------------------------------------------------------ armazenamento (neste navegador, por até KEEP_DAYS dias)
   function load() {
-    try { return JSON.parse(sessionStorage.getItem(STORE) || '[]'); } catch { return []; }
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem(STORE) || '[]'); } catch {}
+    // Migra o que estava guardado só na aba (versões anteriores).
+    try {
+      const old = JSON.parse(sessionStorage.getItem(STORE) || '[]');
+      if (old.length) {
+        const ids = new Set(list.map((a) => a.id));
+        list = [...old.filter((a) => !ids.has(a.id)), ...list];
+        sessionStorage.removeItem(STORE);
+      }
+    } catch {}
+    const limit = Date.now() - KEEP_DAYS * 864e5;
+    return list.filter((a) => a && a.createdAt >= limit);
   }
   function persist() {
-    try { sessionStorage.setItem(STORE, JSON.stringify(apps)); } catch {}
+    try { localStorage.setItem(STORE, JSON.stringify(apps)); } catch {}
   }
+  // Outra aba do painel alterou a lista: recarrega para não sobrescrever.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== STORE) return;
+    apps = load();
+    if (openId && !apps.some((a) => a.id === openId)) { openId = null; $('resultView').replaceChildren(); }
+    renderList();
+    updateTitle();
+  });
 
   async function api(path, opts = {}) {
     const r = await fetch(path, {
@@ -48,6 +69,7 @@
     }
   }
 
+  const fmtDuration = (ms) => { const h = Math.round(ms / 3600e3); return h >= 48 && h % 24 === 0 ? `${h / 24} dias` : `${h} horas`; };
   const fmtTime = (ts) => new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const linkFor = (a) => (a.short ? `${location.origin}/r#${a.key}` : `${location.origin}/responder#${a.id}.${a.key}`);
 
@@ -83,7 +105,7 @@
   });
 
   $('logoutBtn').addEventListener('click', async () => {
-    if (apps.some((a) => a.result) && !confirm('Sair apaga os resultados desta aba. Continuar?')) return;
+    if (apps.length && !confirm('Sair apaga todos os links e resultados guardados neste navegador. Continuar?')) return;
     try { await api('/api/logout', { method: 'POST' }); } catch {}
     await clearAll(true);
     showLogin();
@@ -129,7 +151,7 @@
   }
 
   // aviso "nada fica salvo": recolhe depois de lido
-  const NOTICE_KEY = 'avisoLido';
+  const NOTICE_KEY = 'avisoLido2';
   try { if (localStorage.getItem(NOTICE_KEY)) $('saveNotice').classList.add('compact'); } catch {}
   $('noticeOk').addEventListener('click', () => {
     $('saveNotice').classList.add('compact');
@@ -294,7 +316,7 @@
         el('button', { class: 'btn primary', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link'),
         el('a', { class: 'btn', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp')
       ),
-      el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${Math.round((a.expiresAt - a.createdAt) / 3600e3)} horas e pode ser respondido uma única vez. Os resultados aparecerão abaixo automaticamente.` })
+      el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${fmtDuration(a.expiresAt - a.createdAt)} e pode ser respondido uma única vez. O paciente pode responder quando quiser nesse prazo; os resultados aparecem aqui quando você abrir o painel neste navegador, mesmo que o tenha fechado.` })
     );
   }
 
@@ -338,7 +360,7 @@
   }
 
   async function clearAll(silent) {
-    if (!silent && !confirm('Apagar todas as aplicações e resultados desta sessão?')) return;
+    if (!silent && !confirm('Apagar todas as aplicações e resultados guardados neste navegador?')) return;
     await Promise.all(apps.filter((a) => a.kind !== 'clin').map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
     apps = [];
     openId = null;
@@ -361,6 +383,7 @@
 
   let polling = false;
   async function poll() {
+    apps = load(); // a fonte de verdade é o armazenamento (pode ter mudado em outra aba)
     const pending = apps.filter((a) => !a.result && a.status === 'pending');
     if (!pending.length || polling) return;
     polling = true;
@@ -388,7 +411,11 @@
       api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {});
       toast(`Respostas recebidas${a.label ? ' — ' + a.label : ''}`);
     } catch (err) {
-      if (err.message !== 'unauthorized') a.status = 'error';
+      if (err.message === 'unauthorized') return;
+      // Outra aba pode ter recebido o resultado primeiro.
+      const other = load().find((x) => x.id === a.id);
+      if (other && other.result) Object.assign(a, other);
+      else a.status = 'error';
     }
   }
 
@@ -607,14 +634,12 @@
   }
 
   // ------------------------------------------------------------ início
-  window.addEventListener('beforeunload', (e) => {
-    if (apps.length) { e.preventDefault(); e.returnValue = ''; }
-  });
 
   (async function init() {
     try {
       const me = await api('/api/me');
       openAccess = !!me.open;
+      $('persistWarn').classList.toggle('hidden', !!me.persistent);
       me.authed ? showMain() : showLogin();
     } catch {
       showLogin();

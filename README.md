@@ -20,20 +20,23 @@ Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e a
 5. O resultado aparece sozinho no painel, já pontuado e interpretado, com alertas (por exemplo,
    o item 9 do PHQ-9). Há botões para **Copiar resultado** (pontuação e classificação de cada escala), **Copiar item a item** (resumo compacto `1=2 2=0 …` para acompanhamento) e **Imprimir / PDF**.
 
-## Privacidade (nada é salvo)
+## Privacidade
 
-- **Sem banco de dados e sem arquivos.** O servidor guarda tudo apenas na memória e só pelo tempo
-  necessário.
+- **O servidor nunca vê as respostas.** Ele guarda só o texto cifrado, pelo tempo necessário: na memória
+  e, se configurado, também num Redis (Upstash) para não perder links quando o servidor reinicia ou "dorme".
 - **Criptografia de ponta a ponta.** O navegador do paciente criptografa as respostas
   (AES-GCM 256) antes de enviá-las. A chave fica apenas no link, depois do `#`, e os navegadores
   nunca enviam essa parte ao servidor. Por isso o servidor não consegue ler as respostas.
 - Quando o painel do médico recebe o resultado, a cópia cifrada é **apagada do servidor**.
-- Os resultados ficam só na aba do painel (`sessionStorage`). **Ao fechar a aba, tudo some.**
-  Por isso, copie para o prontuário o que precisar.
-- Cada link vale **uma única resposta** e expira em 48 h (ajustável). Reiniciar o servidor apaga tudo.
+- Os links, as chaves e os resultados ficam **no navegador do médico** (`localStorage`), por até 30 dias.
+  Pode fechar o navegador: ao reabrir o painel no **mesmo computador e navegador**, tudo continua lá, e as
+  respostas que chegaram nesse meio-tempo aparecem. Não aparecem em outro aparelho. Use o painel em um
+  computador pessoal e copie para o prontuário o que precisar. O botão **Sair** apaga tudo deste navegador.
+- O paciente pode parar e continuar depois: o progresso fica salvo no aparelho dele até o envio.
+- Cada link vale **uma única resposta** e expira em 7 dias (ajustável em `LINK_TTL_HOURS`).
 
-> ⚠️ Mantenha a aba do painel aberta até o paciente responder. Se você fechar a aba antes, a chave
-> daquele link se perde e o resultado não poderá mais ser lido. Basta gerar um novo link.
+> ⚠️ Sem o Redis (veja abaixo), links ainda não respondidos se perdem quando o servidor reinicia ou,
+> no plano gratuito do Render, quando ele "dorme" após 15 minutos sem acesso.
 
 ## Rodar no computador (para testar)
 
@@ -77,10 +80,27 @@ gratuitas, no GitHub e no Render.
 
 **Plano:** o `render.yaml` usa o plano **Starter** (cerca de US$ 7/mês), que fica sempre ligado. Para
 testar de graça, troque `plan: starter` por `plan: free`. Atenção: o plano gratuito "dorme" após
-15 minutos sem acesso, o que apaga os links pendentes. Com o painel aberto, porém, ele se mantém acordado.
+15 minutos sem acesso; sem o Redis (veja abaixo), isso apaga os links pendentes.
+
+### Não perder links quando o servidor dorme ou reinicia (Upstash Redis, gratuito)
+
+1. Crie uma conta gratuita em <https://upstash.com> e clique em **Create Database** (tipo **Redis**,
+   plano **Free**; se houver, escolha a região de São Paulo).
+2. Na página do banco criado, procure a seção **REST API** e copie os dois valores:
+   `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN`.
+3. No Render, abra o serviço → **Environment** → **Add Environment Variable** e cadastre as duas variáveis
+   com esses nomes e valores. Na mesma tela, mude `LINK_TTL_HOURS` para `168` (7 dias) ou apague essa variável.
+4. Clique em **Save**. Depois que o site reiniciar, o aviso "servidor sem armazenamento persistente" some do painel.
+
+No Redis ficam apenas o texto cifrado das respostas, a lista de escalas do link e o nome que você digitou
+para aparecer ao paciente. Nada que identifique o paciente.
+
+**Primeiro acesso mais lento no plano gratuito:** quando o servidor está "dormindo", a primeira página
+pode levar cerca de 1 minuto para abrir (inclusive para o paciente). Com o Redis, nenhum link se perde;
+só a abertura demora.
 
 **Para mudar a senha depois:** no Render, abra o serviço → **Environment** → edite `DOCTOR_PASSWORD`
-→ **Save**. O site reinicia, e isso apaga os links pendentes.
+→ **Save**. O site reinicia e você precisa entrar de novo (sem Redis, os links pendentes se perdem).
 
 **Endereço próprio (opcional):** no Render, abra o serviço → **Settings** → **Custom Domains**, para usar
 algo como `escalas.seuconsultorio.com.br`.
@@ -94,7 +114,8 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 |-------------------|--------|----------------------------------------------------------------|
 | `DOCTOR_PASSWORD` | —      | Senha do painel. Sem ela, o painel do médico abre direto, sem senha. |
 | `PORT`            | 3000   | Porta HTTP.                                                    |
-| `LINK_TTL_HOURS`  | 48     | Validade dos links não respondidos.                            |
+| `LINK_TTL_HOURS`  | 168    | Validade dos links (7 dias), antes e depois de respondidos.    |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | — | Opcional. Guarda os links (só texto cifrado) num Redis Upstash, para sobreviverem a reinícios. |
 
 ## Pontuação utilizada
 
@@ -145,7 +166,7 @@ médico → paciente → médico.
 ## Estrutura
 
 ```
-server.js            servidor HTTP, sem dependências, com dados só em memória
+server.js            servidor HTTP, sem dependências; dados na memória e, opcionalmente, no Redis (Upstash)
 public/index.html    painel do médico
 public/doctor.js
 public/responder.html  página do paciente

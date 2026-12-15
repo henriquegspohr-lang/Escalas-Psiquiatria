@@ -334,6 +334,7 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 /* aviso "nada fica salvo": completo até o médico clicar em "Entendi", depois uma linha */
 .save-notice { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
 .save-notice .short { display: none; }
+.save-notice .persist-warn { display: block; margin-top: 6px; }
 .save-notice.compact { padding: 8px 14px; font-size: 0.88rem; }
 .save-notice.compact .long, .save-notice.compact #noticeOk { display: none; }
 .save-notice.compact .short { display: inline; }
