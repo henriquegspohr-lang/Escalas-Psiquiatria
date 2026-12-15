@@ -261,8 +261,8 @@ console.log('✓ pontuação');
     await doc.waitForSelector('#mainView:not([hidden])');
     assert.ok(await doc.isVisible('text=Paciente Teste'), 'a aplicação deveria continuar na lista após fechar o painel');
     // médico recebe
-    await doc.waitForSelector('text=Respondido', { timeout: 15000 });
-    await doc.click('text=Ver resultados');
+    await doc.waitForSelector('#list .row-item:has-text("Paciente Teste") .badge', { timeout: 15000 });
+    await doc.click('#list .row-item:has-text("Paciente Teste")');
     await doc.waitForSelector('.result-scale');
     const res = await doc.textContent('#resultView');
     assert.match(res, /17 — Sintomas moderadamente graves/); // 8×2 + 1
@@ -297,7 +297,7 @@ console.log('✓ pontuação');
     // escala preenchida pelo médico: sem link, nada vai ao servidor
     const reqs = [];
     doc.on('request', (r) => { if (r.method() === 'POST' && !r.url().endsWith('/api/doctor/status')) reqs.push(r.url()); });
-    if (await doc.isVisible('#backHome')) await doc.click('#backHome');
+    await doc.click('#navNew');
     await doc.click('#goClin');
     await doc.fill('#clinLabel', 'Paciente CGI');
     await doc.check('#clinPicker input[value="cgi"]');
@@ -311,13 +311,13 @@ console.log('✓ pontuação');
     await doc.waitForSelector('.result-meta:has-text("Preenchido pelo médico")');
     const cgiRes = await doc.textContent('#resultView');
     assert.match(cgiRes, /CGI-S 4 — Moderadamente doente · CGI-I 2 — Melhora parcial/);
-    assert.match(await doc.textContent('#list'), /Paciente CGI.*Preenchida pelo médico/);
+    assert.match(await doc.textContent('#list'), /Paciente CGI.*preenchida por você/);
     await doc.click('button:has-text("Copiar resultado")');
     assert.match(await doc.evaluate(() => navigator.clipboard.readText()), /• CGI: CGI-S 4/);
     assert.deepStrictEqual(reqs, [], 'escala do médico não deve enviar nada ao servidor');
     await doc.screenshot({ path: path.join(shots, 'medico-cgi-resultado.png'), fullPage: true });
     // todas as escalas do médico de uma vez (primeira opção de cada item visível)
-    await doc.click('#backHome');
+    await doc.click('#navNew');
     await doc.click('#goClin');
     for (const id of E.CLIN_ORDER) await doc.check(`#clinPicker input[value="${id}"]`);
     await doc.click('#clinStartBtn');
@@ -362,13 +362,13 @@ console.log('✓ pontuação');
     // filtros
     await doc.click('.chip-btn:has-text("Aguardando")');
     await doc.waitForSelector('#list .empty');
-    await doc.click('.chip-btn:has-text("Todas")');
+    await doc.click('.chip-btn:has-text("Histórico")');
     await doc.fill('#listSearch', 'cgi');
-    assert.strictEqual(await doc.locator('#list .app-item').count(), 1, 'busca filtra pelo paciente');
+    assert.strictEqual(await doc.locator('#list .row-item').count(), 1, 'busca filtra pelo paciente');
     await doc.fill('#listSearch', '');
     // aba Pacientes → evolução
-    await doc.click('#tabPatients');
-    await doc.click('#patientList .app-item:has-text("Paciente Teste") button:has-text("Ver evolução")');
+    await doc.click('#navPatients');
+    await doc.click('#patientList .row-item:has-text("Paciente Teste")');
     await doc.waitForSelector('.patient-card .spark');
     assert.match(await doc.textContent('.patient-card'), /PHQ-9.*27 → 17 \(−10\)/s);
     await doc.screenshot({ path: path.join(shots, 'medico-evolucao.png'), fullPage: true });
@@ -378,7 +378,7 @@ console.log('✓ pontuação');
     assert.strictEqual(await doc.inputValue('#label'), 'Paciente Teste');
     assert.ok(await doc.isChecked('#picker input[value="phq9"]'));
     assert.match(await doc.textContent('#pickSummary'), /escalas · cerca de \d+ min/);
-    await doc.click('#tabApps');
+    await doc.click('#navInbox');
     // rotas do médico exigem login
     const r2 = await fetch(base + '/api/doctor/links', { method: 'POST', body: '{"scales":["phq9"]}', headers: { 'X-Requested-With': 'escalas' } });
     assert.strictEqual(r2.status, 401);
@@ -601,11 +601,12 @@ console.log('✓ pontuação');
       await d2.click('#vaultUnlock button[type=submit]');
       await d2.waitForSelector('#mainView:not([hidden])');
       await d2.waitForSelector('text=Paciente Cofre');
-      await d2.waitForSelector('button:has-text("Ver resultados")', { timeout: 15000 });
-      await d2.click('button:has-text("Ver resultados")');
+      await d2.waitForSelector('#list .row-item:has-text("Paciente Cofre") .badge', { timeout: 15000 });
+      await d2.click('#list .row-item:has-text("Paciente Cofre")');
       await d2.waitForSelector('#resultView :text("PHQ-9")');
       // resultado guardado no cofre → cópia do servidor apagada; o aparelho 1 também recebe
-      await d1.waitForSelector('button:has-text("Ver resultados")', { timeout: 15000 });
+      await d1.click('#navInbox');
+      await d1.waitForSelector('#list .row-item:has-text("Paciente Cofre") .badge', { timeout: 15000 });
       for (let i = 0; i < 50 && [...db.keys()].some((k) => k.startsWith('escalas:link:')); i++) await new Promise((r) => setTimeout(r, 100));
       assert.ok(![...db.keys()].some((k) => k.startsWith('escalas:link:')), 'cópia cifrada apagada do servidor');
       await d2.screenshot({ path: path.join(shots, 'medico-cofre.png') });
@@ -614,7 +615,8 @@ console.log('✓ pontuação');
       await d1.reload();
       await d1.waitForSelector('#mainView:not([hidden])');
       // apagar no aparelho 2 some no aparelho 1
-      await d2.click('.app-item button:has-text("Apagar")');
+      await d2.click('#resultView .more-btn');
+      await d2.click('.menu-item:has-text("Apagar")');
       await d1.waitForSelector('text=Nenhuma aplicação ainda.', { timeout: 15000 });
 
       // colega entra pela primeira vez: vira pedido de acesso, sem entrar

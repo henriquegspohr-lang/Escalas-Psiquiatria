@@ -70,6 +70,11 @@
       if (edited !== pick && (edited.editedAt || 0) > (pick.editedAt || 0)) {
         pick = { ...pick, label: edited.label, editedAt: edited.editedAt, ...(pick.result ? {} : { scales: edited.scales }) };
       }
+      // "Concluído" vale em todos os aparelhos, a menos que o item tenha sido devolvido à caixa depois disso.
+      const doneAt = Math.max(cur.doneAt || 0, x.doneAt || 0);
+      const reopened = !edited.doneAt && (edited.editedAt || 0) > doneAt;
+      if (doneAt && !reopened && pick.doneAt !== doneAt) pick = { ...pick, doneAt };
+      if (reopened && pick.doneAt) { pick = { ...pick }; delete pick.doneAt; }
       map.set(x.id, pick);
     }
     return [...map.values()].sort((p, q) => q.createdAt - p.createdAt);
@@ -99,7 +104,7 @@
     const changed = !sameDoc(merged, apps);
     apps = merged;
     persist(true);
-    if (changed) { if (openId && !apps.some((a) => a.id === openId)) { openId = null; $('resultView').replaceChildren(); } renderList(); updateTitle(); }
+    if (changed) { if (openId && !apps.some((a) => a.id === openId)) closeDetail(); renderList(); updateTitle(); }
     // Diz se o cofre do servidor já está igual a esta lista.
     return sameDoc(merged, merge(doc.apps || [], [], removed)) && Object.keys(loadRemoved()).every((id) => doc.removed && doc.removed[id]);
   }
@@ -245,7 +250,7 @@
   window.addEventListener('storage', (e) => {
     if (e.key !== STORE) return;
     apps = load();
-    if (openId && !apps.some((a) => a.id === openId)) { openId = null; $('resultView').replaceChildren(); }
+    if (openId && !apps.some((a) => a.id === openId)) closeDetail();
     renderList();
     updateTitle();
   });
@@ -286,6 +291,8 @@
   // ------------------------------------------------------------ login
   function showLogin() {
     stopPolling();
+    $('appNav').classList.add('hidden');
+    document.body.classList.remove('has-nav');
     clearInterval(accessTimer);
     $('accessAdmin').classList.add('hidden');
     vault = null;
@@ -337,10 +344,13 @@
     $('vaultView').hidden = true;
     $('mainView').hidden = false;
     $('logoutBtn').classList.toggle('hidden', openAccess);
+    $('appNav').classList.remove('hidden');
+    document.body.classList.add('has-nav');
     renderPicker();
     renderClinPicker();
     showMode('home');
     renderList();
+    showSection(apps.length ? 'inbox' : 'new');
     startPolling();
   }
 
@@ -368,8 +378,7 @@
       } catch {}
       vault = null;
       apps = [];
-      openId = null;
-      $('resultView').replaceChildren();
+      closeDetail();
       try { await api('/api/logout', { method: 'POST' }); } catch {}
       return showLogin();
     }
@@ -472,7 +481,6 @@
     $('clinMsg').textContent = '';
     if (!scales.length) { $('clinMsg').textContent = 'Selecione ao menos uma escala.'; return; }
     // fecha o resultado aberto para não confundir com o preenchimento atual
-    if (openId) { openId = null; $('resultView').replaceChildren(); renderList(); }
     clinDraft = { label: $('clinLabel').value.trim(), scales, answers: {}, forms: [] };
     const nodes = scales.map((sid) => {
       const scale = SCALES[sid];
@@ -548,6 +556,9 @@
     updatePickBars();
     $('clinForm').replaceChildren();
     $('clinCard').classList.remove('hidden');
+    showMode('home');
+    inboxFilter = 'history';
+    showSection('inbox');
     openResult(a.id);
   }
 
@@ -629,67 +640,253 @@
   const patientKey = (label) => String(label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const isPending = (a) => !a.result && a.kind !== 'clin' && a.status === 'pending' && !(a.expiresAt && a.expiresAt < Date.now());
 
-  let listTab = 'apps';
-  let listFilter = 'all';
+  // ------------------------------------------------------------ seções: caixa de entrada · pacientes · nova aplicação
+  let section = 'inbox';
+  let inboxFilter = 'pending';
   let listQuery = '';
+  let patientQuery = '';
+  let patientSort = 'az';
+  let historyLimit = 15;
+  let openKind = null; // 'result' | 'app' — o que está aberto no painel da direita
+
+  // Resultado que pede ação: chegou e ainda não foi marcado como concluído.
+  const toReview = (a) => !!a.result && !!a.review && !a.doneAt && a.kind !== 'clin';
+  // Link que não chegou a ser respondido (expirou ou deu erro) e que o médico ainda não tirou da caixa.
+  const isLost = (a) => !a.result && a.kind !== 'clin' && !isPending(a) && !a.doneAt;
+  const inInbox = (a) => toReview(a) || isPending(a) || isLost(a);
+  const activity = (a) => (a.result ? new Date(a.result.submittedAt).getTime() : a.createdAt);
   const FILTERS = [
-    ['all', 'Todas', () => true],
-    ['new', 'Novas', (a) => a.unseen],
-    ['pending', 'Aguardando', isPending],
-    ['done', 'Respondidas', (a) => !!a.result],
+    ['pending', 'Pendentes', inInbox],
+    ['new', 'Novas', (a) => toReview(a) && a.unseen],
+    ['waiting', 'Aguardando', isPending],
+    ['history', 'Histórico', (a) => !inInbox(a)],
   ];
+
+  function showSection(s) {
+    section = s;
+    $('newView').classList.toggle('hidden', s !== 'new');
+    $('inboxView').classList.toggle('hidden', s !== 'inbox');
+    $('patientsView').classList.toggle('hidden', s !== 'patients');
+    $('navInbox').classList.toggle('active', s === 'inbox');
+    $('navPatients').classList.toggle('active', s === 'patients');
+    $('navNew').classList.toggle('active', s === 'new');
+    // o painel de resultado acompanha a seção aberta
+    const host = s === 'patients' ? $('patientDetail') : $('inboxDetail');
+    if ($('resultView').parentNode !== host) { closeDetail(); host.append($('resultView')); }
+    if (s === 'patients') renderPatients();
+    if (s === 'inbox') renderInbox();
+    window.scrollTo(0, 0);
+  }
+  // No celular (ou tocando de novo na seção aberta), o botão do menu volta para a lista.
+  const narrow = () => window.matchMedia('(max-width: 999px)').matches;
+  $('navInbox').addEventListener('click', () => {
+    const again = section === 'inbox';
+    showSection('inbox');
+    if (again || narrow()) { closeDetail(); renderInbox(); }
+  });
+  $('navPatients').addEventListener('click', () => { closePatient(); showSection('patients'); });
+  $('navNew').addEventListener('click', () => {
+    // Preenchimento de escala do médico em andamento: voltar a ele; clicar de novo pergunta se descarta.
+    if (clinDraft) {
+      if (section !== 'new') return showSection('new');
+      if (!confirm('Descartar o preenchimento em andamento?')) return;
+      clinDraft = null;
+    }
+    showMode('home');
+    showSection('new');
+  });
+
+  /** Fecha o que estiver aberto à direita (resultado ou link). */
+  function closeDetail() {
+    openId = null;
+    openKind = null;
+    $('resultView').replaceChildren();
+    $('inboxView').classList.remove('has-detail');
+    $('patientsView').classList.toggle('has-detail', !!openPatientKey);
+    $('patientView').hidden = false;
+    $('inboxEmpty').hidden = false;
+    $('patientEmpty').hidden = !!openPatientKey;
+  }
+  function detailOpened() {
+    const view = section === 'patients' ? $('patientsView') : $('inboxView');
+    view.classList.add('has-detail');
+    $('inboxEmpty').hidden = section === 'inbox' ? true : $('inboxEmpty').hidden;
+    if (section === 'patients') { $('patientView').hidden = true; $('patientEmpty').hidden = true; }
+    window.scrollTo(0, 0);
+  }
+
   attachSuggest($('label'));
   attachSuggest($('clinLabel'));
-  $('listSearch').addEventListener('input', (e) => { listQuery = patientKey(e.target.value); renderList(); });
-  $('tabApps').addEventListener('click', () => { listTab = 'apps'; renderList(); });
-  $('tabPatients').addEventListener('click', () => { listTab = 'patients'; renderList(); });
+  $('listSearch').addEventListener('input', (e) => { listQuery = patientKey(e.target.value); renderInbox(); });
+  $('patientSearch').addEventListener('input', (e) => { patientQuery = patientKey(e.target.value); renderPatients(); });
 
-  function renderList() {
+  // Menu "⋯" com as ações menos usadas.
+  let menuEl = null;
+  function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+  document.addEventListener('click', (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('resize', closeMenu);
+  window.addEventListener('scroll', closeMenu, true);
+  function actionsFor(a) {
+    return [
+      a.result ? ['Ver resultado', () => openResult(a.id)] : ['Ver link', () => openApp(a.id)],
+      isPending(a) ? ['Copiar link', () => copy(linkFor(a), 'Link copiado!')] : null,
+      ['Editar', () => editApp(a)],
+      [a.kind === 'clin' ? 'Preencher de novo' : 'Reenviar', () => resend(a)],
+      toReview(a) || isLost(a) ? ['Concluir (tirar da caixa)', () => setDone(a.id, true)] : null,
+      a.doneAt && (a.result || !isPending(a)) && a.kind !== 'clin' ? ['Voltar para a caixa de entrada', () => setDone(a.id, false)] : null,
+      a.label ? ['Ver paciente', () => goPatient(patientKey(a.label))] : null,
+      ['Apagar', () => remove(a.id), 'danger'],
+    ].filter(Boolean);
+  }
+  function moreButton(a) {
+    return el('button', {
+      class: 'btn ghost sm more-btn', type: 'button', 'aria-label': 'Mais ações', title: 'Mais ações',
+      onclick: (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        if (menuEl && menuEl.dataset.for === a.id) return closeMenu();
+        closeMenu();
+        menuEl = el('div', { class: 'menu', role: 'menu' }, actionsFor(a).map(([t, fn, cls]) => el('button', {
+          class: 'menu-item' + (cls ? ' ' + cls : ''), type: 'button', role: 'menuitem',
+          onclick: (ev) => { ev.stopPropagation(); closeMenu(); fn(); },
+        }, t)));
+        menuEl.dataset.for = a.id;
+        document.body.append(menuEl);
+        const r = btn.getBoundingClientRect();
+        const mw = menuEl.offsetWidth, mh = menuEl.offsetHeight;
+        menuEl.style.left = Math.max(8, Math.min(r.right - mw, innerWidth - mw - 8)) + 'px';
+        menuEl.style.top = (r.bottom + mh + 8 > innerHeight ? Math.max(8, r.top - mh - 4) : r.bottom + 4) + 'px';
+        menuEl.querySelector('button').focus();
+      },
+    }, '⋯');
+  }
+
+  const initial = (label) => ((String(label || '').match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0]).toUpperCase();
+  /** Pontuação principal (para o selo à direita da linha). */
+  function mainBadge(a) {
+    if (!a.result) return null;
+    const sid = a.result.scales.find((s) => SCALES[s]);
+    if (!sid) return null;
+    let sc;
+    try { sc = SCALES[sid].score(a.result.answers[sid] || {}); } catch { return null; }
+    const short = String(sc.headline).split(' — ')[0];
+    const txt = short.startsWith(SCALES[sid].short) ? short : `${SCALES[sid].short} ${short}`;
+    return el('span', { class: `badge l${sc.level || 0}`, text: txt.length > 22 ? txt.slice(0, 21) + '…' : txt });
+  }
+  const whenText = (ts) => {
+    const d = new Date(ts), now = new Date();
+    const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) return 'hoje ' + hm;
+    const y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return 'ontem ' + hm;
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  };
+
+  /** Uma linha compacta da lista. */
+  function appRow(a, opts = {}) {
+    const pending = isPending(a), lost = isLost(a);
+    const dot = toReview(a) && a.unseen ? 'nw' : pending ? 'wait' : lost ? 'lost' : 'seen';
+    const scales = a.scales.map((x) => (SCALES[x] ? SCALES[x].short : x)).join(' · ');
+    const exp = expiryText(a);
+    const sub = a.kind === 'clin' ? `${scales} · preenchida por você`
+      : pending ? `${scales} · ${exp}`
+      : lost ? `${scales} · ${a.status === 'error' ? 'erro ao abrir' : 'link expirado sem resposta'}`
+      : scales;
+    if (opts.title) {
+      const d = new Date(a.result ? (a.result.submittedAt || a.createdAt) : a.createdAt).toLocaleDateString('pt-BR');
+      opts = { ...opts, sub: a.kind === 'clin' ? `${d} · preenchida por você` : a.result ? `${d} · respondida pelo paciente`
+        : pending ? `enviada em ${d} · ${exp}` : `enviada em ${d} · ${a.status === 'error' ? 'erro ao abrir' : 'sem resposta'}` };
+    }
+    const right = a.result ? whenText(activity(a)) : pending ? 'enviado ' + whenText(a.createdAt) : whenText(a.createdAt);
+    const open = () => (a.result ? openResult(a.id) : openApp(a.id));
+    return el('div', {
+      class: 'row-item' + (openId === a.id ? ' sel' : '') + (dot === 'nw' ? ' unseen' : ''), role: 'button', tabindex: '0',
+      'aria-label': `${a.label || 'Paciente sem identificação'} — ${a.result ? 'ver resultados' : 'ver link'}`,
+      onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
+    },
+      el('span', { class: 'dot ' + dot, title: { nw: 'Nova', wait: 'Aguardando o paciente', lost: 'Não respondido', seen: '' }[dot] }),
+      opts.noAvatar ? null : el('span', { class: 'avatar', text: initial(a.label) }),
+      el('span', { class: 'row-text' },
+        el('span', { class: 'row-name', text: opts.title || a.label || 'Paciente sem identificação' }),
+        el('span', { class: 'row-sub', text: opts.sub || sub })),
+      el('span', { class: 'row-right' }, el('span', { class: 'row-when', text: right }), mainBadge(a)),
+      moreButton(a));
+  }
+
+  function renderInbox() {
     const list = $('list');
-    $('clearAllBtn').classList.toggle('hidden', !apps.length);
-    $('tabApps').classList.toggle('active', listTab === 'apps');
-    $('tabPatients').classList.toggle('active', listTab === 'patients');
-    $('filters').classList.toggle('hidden', !apps.length);
-    $('filterChips').classList.toggle('hidden', listTab !== 'apps');
-    list.classList.toggle('hidden', listTab !== 'apps');
-    $('patientList').classList.toggle('hidden', listTab !== 'patients');
-    renderPatientNames();
-    refreshPatient();
-    if (listTab === 'patients') { renderPatients(); return; }
+    const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, apps.filter(fn).length]));
+    $('filterChips').replaceChildren(...FILTERS.map(([id, label]) => el('button', {
+      class: 'chip-btn' + (inboxFilter === id ? ' active' : ''), type: 'button',
+      onclick: () => { inboxFilter = id; historyLimit = 15; renderInbox(); },
+    }, label, id === 'history' ? null : el('span', { class: 'count', text: String(counts[id]) }))));
     if (!apps.length) {
-      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda. Comece em “Escalas de autorrelato” ou “Escalas preenchidas pelo médico”.' }));
+      list.replaceChildren(el('div', { class: 'empty', text: 'Nenhuma aplicação ainda. Comece em “Nova aplicação”.' }));
       return;
     }
-    $('filterChips').replaceChildren(...FILTERS.map(([id, label, fn]) => {
-      const n = apps.filter(fn).length;
-      return el('button', { class: 'chip-btn' + (listFilter === id ? ' active' : ''), type: 'button', onclick: () => { listFilter = id; renderList(); } },
-        label, id === 'all' ? null : el('span', { class: 'count', text: String(n) }));
-    }));
-    const fn = FILTERS.find((f) => f[0] === listFilter)[2];
+    const fn = FILTERS.find((f) => f[0] === inboxFilter)[2];
     const shown = apps.filter((a) => fn(a) && (!listQuery || patientKey(a.label).includes(listQuery)));
     if (!shown.length) {
-      list.replaceChildren(el('div', { class: 'empty', text: 'Nada encontrado com esse filtro.' }));
+      list.replaceChildren(el('div', { class: 'empty', text: listQuery ? 'Nada encontrado com esse filtro.'
+        : inboxFilter === 'pending' ? 'Tudo em dia! Nada esperando por você. Os resultados já vistos e concluídos ficam no Histórico.'
+        : inboxFilter === 'history' ? 'O histórico está vazio.' : 'Nada encontrado com esse filtro.' }));
       return;
     }
-    list.replaceChildren(...shown.map((a) => {
-      const exp = expiryText(a);
-      return el('div', { class: 'card app-item' + (a.unseen ? ' unseen' : '') },
-        el('div', null,
-          el('div', { class: 'title' },
-            a.label ? el('button', { class: 'linklike', type: 'button', title: 'Ver o paciente e a evolução', onclick: () => openPatient(patientKey(a.label)) }, a.label) : 'Paciente sem identificação',
-            ' ', statusBadge(a), a.unseen ? el('span', { class: 'badge new', text: 'Nova' }) : null),
-          el('div', { class: 'scales', text: `${a.scales.map((x) => SCALES[x].short).join(' · ')} — ${a.kind === 'clin' ? 'preenchida' : 'criado'} em ${fmtTime(a.createdAt)}${a.kind === 'clin' ? '' : a.result ? ` · respondido em ${fmtTime(a.result.submittedAt)}` : ''}` }),
-          exp ? el('div', { class: 'expiry' + (exp === 'link expirado' ? ' gone' : ''), text: exp }) : null
-        ),
-        el('div', { class: 'btn-row' },
-          a.result ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => openResult(a.id) }, openId === a.id ? 'Aberto abaixo' : 'Ver resultados') : null,
-          isPending(a) ? el('button', { class: 'btn sm', type: 'button', onclick: () => copy(linkFor(a), 'Link copiado!') }, 'Copiar link') : null,
-          el('button', { class: 'btn ghost sm', type: 'button', title: isPending(a) ? 'Corrigir o nome do paciente ou as escalas pedidas' : 'Corrigir o nome do paciente', onclick: () => editApp(a) }, 'Editar'),
-          el('button', { class: 'btn ghost sm', type: 'button', title: 'Abre o formulário com o mesmo paciente e as mesmas escalas', onclick: () => resend(a) }, a.kind === 'clin' ? 'Preencher de novo' : 'Reenviar'),
-          el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar')
-        )
-      );
-    }));
+    const groups = [];
+    if (inboxFilter === 'history') {
+      const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const sorted = [...shown].sort((x, y) => activity(y) - activity(x));
+      const G = [['Hoje', (t) => t >= today], ['Últimos 7 dias', (t) => t >= today - 6 * DAY], ['Últimos 30 dias', (t) => t >= today - 29 * DAY], ['Mais antigas', () => true]];
+      const limited = sorted.slice(0, historyLimit);
+      const used = new Set();
+      for (const [title, test] of G) {
+        const items = limited.filter((a) => !used.has(a.id) && test(activity(a)));
+        items.forEach((a) => used.add(a.id));
+        if (items.length) groups.push([title, items]);
+      }
+      const rest = sorted.length - limited.length;
+      list.replaceChildren(...[...groups.flatMap(([t, items]) => [el('div', { class: 'grp', text: t }), ...items.map((a) => appRow(a))]),
+        rest > 0 ? el('button', { class: 'more-rows', type: 'button', onclick: () => { historyLimit += 30; renderInbox(); } }, `Mostrar mais (${rest})`) : null,
+        el('div', { class: 'list-foot' }, el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => clearAll(false) }, 'Apagar tudo'))].filter(Boolean));
+      return;
+    }
+    const byRecent = (x, y) => activity(y) - activity(x);
+    const fresh = shown.filter((a) => toReview(a) && a.unseen).sort(byRecent);
+    const seen = shown.filter((a) => toReview(a) && !a.unseen).sort(byRecent);
+    const waiting = shown.filter(isPending).sort((x, y) => (x.expiresAt || 0) - (y.expiresAt || 0));
+    const lost = shown.filter(isLost).sort(byRecent);
+    if (fresh.length) groups.push(['Respondidas — novas', fresh]);
+    if (seen.length) groups.push(['Respondidas — para concluir', seen]);
+    if (waiting.length) groups.push(['Aguardando o paciente', waiting]);
+    if (lost.length) groups.push(['Não respondidas (link expirado)', lost]);
+    list.replaceChildren(...groups.flatMap(([t, items]) => [el('div', { class: 'grp', text: t }), ...items.map((a) => appRow(a))]));
+  }
+
+  /** Concluído: tira (ou devolve) o item da caixa de entrada. */
+  function setDone(id, done) {
+    const a = apps.find((x) => x.id === id);
+    if (!a) return;
+    if (done) a.doneAt = Date.now(); else { delete a.doneAt; if (a.result) a.review = true; }
+    a.editedAt = Date.now();
+    persist();
+    renderList();
+    toast(done ? 'Concluído — está no Histórico.' : 'De volta à caixa de entrada.');
+    if (done && openId === id && section === 'inbox') {
+      // abre o próximo item pendente, para seguir a fila
+      const next = apps.filter(inInbox).filter((x) => x.result).sort((x, y) => activity(y) - activity(x))[0];
+      if (next) openResult(next.id); else closeDetail();
+    } else if (openId === id) (a.result ? openResult : openApp)(id);
+  }
+
+  function renderList() {
+    const nNew = apps.filter((a) => toReview(a) && a.unseen).length;
+    $('inboxCount').textContent = String(nNew);
+    $('inboxCount').classList.toggle('hidden', !nNew);
+    renderPatientNames();
+    if (section === 'inbox') renderInbox();
+    if (section === 'patients') renderPatients();
+    refreshPatient();
   }
 
   /** Janela para corrigir o nome do paciente e, se o link ainda não foi respondido, as escalas pedidas. */
@@ -766,6 +963,7 @@
   /** Abre o formulário já preenchido com o mesmo paciente e as mesmas escalas. */
   function resend(a, scalesOverride) {
     const clin = a.kind === 'clin';
+    showSection('new');
     showMode(clin ? 'clin' : 'self');
     $(clin ? 'clinLabel' : 'label').value = a.label || '';
     const box = clin ? 'clinPicker' : 'picker';
@@ -856,23 +1054,41 @@
 
   function renderPatients() {
     const box = $('patientList');
-    const list = patients().filter((p) => !listQuery || p.key.includes(listQuery));
+    const all = patients();
+    $('patientCount').textContent = all.length ? `· ${all.length}` : '';
+    $('patientSort').replaceChildren(...[['az', 'A–Z'], ['recent', 'Mais recentes']].map(([id, t]) => el('button', {
+      class: 'chip-btn' + (patientSort === id ? ' active' : ''), type: 'button', onclick: () => { patientSort = id; renderPatients(); },
+    }, t)));
+    const list = all.filter((p) => !patientQuery || p.key.includes(patientQuery));
     if (!list.length) {
-      box.replaceChildren(el('div', { class: 'empty', text: apps.length ? 'Nenhum paciente encontrado. Os pacientes aparecem aqui quando você preenche a identificação ao aplicar uma escala.' : 'Nenhum paciente ainda.' }));
+      box.replaceChildren(el('div', { class: 'empty', text: all.length ? 'Nenhum paciente encontrado.' : 'Nenhum paciente ainda. Os pacientes aparecem aqui quando você preenche a identificação ao aplicar uma escala.' }));
       return;
     }
-    box.replaceChildren(...list.map((p) => {
-      const done = p.apps.filter((a) => a.result);
+    const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+    if (patientSort === 'az') list.sort((x, y) => collator.compare(x.label, y.label));
+    const nodes = [];
+    let letter = null;
+    for (const p of list) {
+      if (patientSort === 'az') {
+        const l = initial(p.label).normalize('NFD').replace(/[̀-ͯ]/g, '');
+        if (l !== letter) { letter = l; nodes.push(el('div', { class: 'grp', text: /[0-9]/.test(l) ? '0–9' : l })); }
+      }
       const pend = p.apps.filter(isPending).length;
-      const latest = latestScores(p);
-      return el('div', { class: 'card app-item' },
-        el('div', null,
-          el('div', { class: 'title' }, p.label, p.apps.some((a) => a.unseen) ? el('span', { class: 'badge new', text: 'Nova' }) : null),
-          el('div', { class: 'scales', text: `${done.length === 1 ? '1 resultado' : done.length + ' resultados'}${pend ? ` · ${pend} aguardando` : ''} · última atividade em ${fmtTime(p.last)}` }),
-          latest.length ? el('div', { class: 'latest' }, latest.slice(0, 4).map((x) => el('span', { class: `badge l${x.level}`, text: `${SCALES[x.sid].short} ${x.short}` }))) : null
-        ),
-        el('div', { class: 'btn-row' }, el('button', { class: 'btn primary sm', type: 'button', onclick: () => openPatient(p.key) }, 'Ver evolução')));
-    }));
+      const done = p.apps.filter((a) => a.result).length;
+      const latest = latestScores(p).filter((x) => x.short)[0];
+      const open = () => openPatient(p.key);
+      nodes.push(el('div', {
+        class: 'row-item' + (openPatientKey === p.key ? ' sel' : '') + (p.apps.some((a) => toReview(a) && a.unseen) ? ' unseen' : ''),
+        role: 'button', tabindex: '0', 'aria-label': `${p.label} — ver evolução`,
+        onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
+      },
+        el('span', { class: 'avatar', text: initial(p.label) }),
+        el('span', { class: 'row-text' },
+          el('span', { class: 'row-name', text: p.label }),
+          el('span', { class: 'row-sub', text: `${done === 1 ? '1 resultado' : done + ' resultados'}${pend ? ` · ${pend} aguardando` : ''} · última ${whenText(p.last)}` })),
+        el('span', { class: 'row-right' }, latest ? el('span', { class: `badge l${latest.level}`, text: `${SCALES[latest.sid].short} ${latest.short}`.slice(0, 22) }) : null)));
+    }
+    box.replaceChildren(...nodes);
   }
 
   /** Pontos de cada escala de um paciente, do mais antigo ao mais recente. */
@@ -916,11 +1132,37 @@
   const fmtDate = (ts) => new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
   let openPatientKey = null;
+  function closePatient() {
+    openPatientKey = null;
+    $('patientView').replaceChildren();
+    $('patientsView').classList.remove('has-detail');
+    $('patientEmpty').hidden = false;
+  }
+  function goPatient(key) {
+    if (section !== 'patients') showSection('patients');
+    openPatient(key);
+  }
+  /** Corrige a identificação em todas as aplicações do paciente. */
+  function renamePatient(p) {
+    const name = prompt('Nome ou identificação do paciente (vale para todas as aplicações dele):', p.label);
+    if (name === null || !name.trim() || name.trim() === p.label) return;
+    const now = Date.now();
+    apps.forEach((a) => { if (patientKey(a.label) === p.key) { a.label = name.trim(); a.editedAt = now; } });
+    persist();
+    openPatientKey = patientKey(name);
+    renderList();
+    openPatient(openPatientKey);
+    toast('Nome corrigido em todas as aplicações.');
+  }
   function openPatient(key, quiet) {
     const p = patients().find((x) => x.key === key);
     const view = $('patientView');
-    if (!p) { openPatientKey = null; view.replaceChildren(); return; }
+    if (!p) { if (openPatientKey === key) closePatient(); return; }
     openPatientKey = key;
+    if (!quiet && section === 'patients' && openId) { openId = null; openKind = null; $('resultView').replaceChildren(); }
+    view.hidden = !!(openId && section === 'patients');
+    $('patientsView').classList.add('has-detail');
+    $('patientEmpty').hidden = true;
     const ser = series(p);
     const rows = ser.map(({ sid, points }) => {
       const nums = points.filter((x) => x.value !== null);
@@ -929,27 +1171,75 @@
       return el('div', { class: 'evo-row' },
         el('div', { class: 'evo-name' }, el('strong', { text: SCALES[sid].short }), el('span', { class: 'muted small', text: points.length === 1 ? ' 1 aplicação' : ` ${points.length} aplicações` })),
         nums.length >= 2 ? el('div', { class: 'evo-chart' }, sparkline(nums),
-          el('div', { class: 'evo-delta', text: `${fmtNum(first.value)} → ${fmtNum(last.value)} (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtNum(Math.abs(delta))})` })) : el('div', { class: 'evo-chart muted small', text: nums.length ? 'Evolução aparece a partir da 2ª aplicação' : '' }),
+          el('div', { class: 'evo-delta', text: `${fmtNum(first.value)} → ${fmtNum(last.value)} (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtNum(Math.abs(delta))})` })) : el('div', { class: 'evo-chart muted small', text: nums.length ? 'gráfico a partir da 2ª aplicação' : '' }),
         el('div', { class: 'evo-points' }, points.slice(-6).map((x) => el('button', { class: `evo-pt badge l${x.level}`, type: 'button', title: x.head, onclick: () => openResult(x.id) },
           el('span', { class: 'evo-date', text: fmtDate(x.at) }), ' ', x.short.length > 42 ? x.short.slice(0, 40) + '…' : x.short))));
     });
-    const sorted = [...p.apps].sort((x, y) => y.createdAt - x.createdAt);
+    const sorted = [...p.apps].sort((x, y) => activity(y) - activity(x));
     const lastSelf = sorted.find((a) => a.kind !== 'clin');
     const lastClin = sorted.find((a) => a.kind === 'clin');
     view.replaceChildren(el('div', { class: 'card patient-card' },
-      el('div', { class: 'result-actions' },
-        el('h2', { class: 'm0', text: p.label }),
+      el('button', { class: 'btn ghost sm back-mobile', type: 'button', onclick: () => { closePatient(); renderPatients(); } }, '← Pacientes'),
+      el('div', { class: 'detail-head' },
+        el('div', { class: 'detail-title' },
+          el('h2', { class: 'm0', text: p.label }),
+          el('div', { class: 'muted small', text: `${p.apps.length === 1 ? '1 aplicação' : p.apps.length + ' aplicações'} · desde ${fmtDate(Math.min(...p.apps.map((a) => a.createdAt)))}` })),
         el('div', { class: 'btn-row m0' },
-          lastSelf ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend(lastSelf) }, 'Reenviar escalas') : el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend({ label: p.label, scales: [] }) }, 'Enviar escalas'),
-          lastClin ? el('button', { class: 'btn sm', type: 'button', onclick: () => resend(lastClin) }, 'Preencher de novo') : null,
-          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openPatientKey = null; view.replaceChildren(); } }, 'Fechar'))),
-      el('p', { class: 'muted small', text: `${p.apps.length === 1 ? '1 aplicação' : p.apps.length + ' aplicações'} · desde ${fmtDate(Math.min(...p.apps.map((a) => a.createdAt)))}. Clique numa data para ver o resultado completo.` }),
+          el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend(lastSelf || { label: p.label, scales: [] }) }, lastSelf ? 'Reenviar escalas' : 'Enviar escalas'),
+          el('button', { class: 'btn sm', type: 'button', onclick: () => resend(lastClin || { kind: 'clin', label: p.label, scales: [] }) }, lastClin ? 'Preencher de novo' : 'Preencher escala'),
+          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => renamePatient(p) }, 'Editar nome'))),
       rows.length ? el('div', { class: 'evo' }, rows) : el('div', { class: 'empty', text: 'Ainda não há resultados deste paciente.' }),
-      el('details', { class: 'items' }, el('summary', { text: 'Todas as aplicações' }),
-        el('ul', { class: 'patient-apps' }, sorted.map((a) => el('li', null,
-          `${fmtTime(a.createdAt)} — ${a.scales.map((x) => SCALES[x].short).join(', ')} — `,
-          a.result ? el('button', { class: 'linklike', type: 'button', onclick: () => openResult(a.id) }, 'ver resultado') : statusBadge(a)))))));
-    if (!quiet) view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el('div', { class: 'grp flush', text: 'Aplicações' }),
+      el('div', { class: 'rows patient-apps' }, sorted.map((a) => appRow(a, { noAvatar: true, title: a.scales.map((x) => (SCALES[x] ? SCALES[x].short : x)).join(' · ') })))));
+    if (!quiet) { renderPatients(); window.scrollTo(0, 0); }
+  }
+
+  /** Link ainda sem resposta: prazo, envio e ações. */
+  function openApp(id) {
+    const a = apps.find((x) => x.id === id);
+    if (!a) return;
+    if (a.result) return openResult(id);
+    openId = id;
+    openKind = 'app';
+    const pending = isPending(a);
+    const link = linkFor(a);
+    const key = patientKey(a.label);
+    $('resultView').replaceChildren(el('div', { class: 'card' },
+      backButton(a),
+      el('div', { class: 'detail-head' },
+        el('div', { class: 'detail-title' },
+          el('h2', { class: 'm0', text: a.label || 'Paciente sem identificação' }),
+          el('div', { class: 'muted small' }, `Link criado ${whenText(a.createdAt)} · `, statusBadge(a))),
+        el('div', { class: 'btn-row m0' },
+          isLost(a) ? el('button', { class: 'btn sm', type: 'button', onclick: () => setDone(a.id, true) }, '✓ Concluir') : null,
+          moreButton(a))),
+      el('p', { class: 'pick-label', text: 'Escalas pedidas' }),
+      el('div', { class: 'latest' }, a.scales.map((x) => el('span', { class: 'badge', text: SCALES[x] ? `${SCALES[x].short} · ~${SCALES[x].minutes} min` : x }))),
+      pending
+        ? el('div', null,
+          el('p', { class: 'expiry-line', text: `O paciente ainda não respondeu · ${expiryText(a)}.` }),
+          el('div', { class: 'linkbox' },
+            el('code', { text: link }),
+            el('a', { class: 'btn whatsapp', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp'),
+            el('button', { class: 'btn', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link')),
+          el('div', { class: 'btn-row' },
+            el('button', { class: 'btn ghost sm', type: 'button', onclick: () => editApp(a) }, 'Editar nome ou escalas')))
+        : el('div', null,
+          el('p', { class: 'expiry-line', text: a.status === 'error' ? 'Não foi possível abrir as respostas deste link.' : 'O prazo do link acabou sem resposta do paciente.' }),
+          el('div', { class: 'btn-row' },
+            el('button', { class: 'btn primary sm', type: 'button', onclick: () => resend(a) }, 'Reenviar as mesmas escalas'),
+            el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => remove(a.id) }, 'Apagar'))),
+      key && section !== 'patients' ? el('button', { class: 'linklike see-patient', type: 'button', onclick: () => goPatient(key) }, 'Ver paciente e evolução →') : null));
+    detailOpened();
+    renderInbox();
+  }
+  /** "Voltar": no celular volta à lista; na página do paciente, volta ao paciente. */
+  function backButton(a) {
+    const key = patientKey(a.label);
+    if (section === 'patients' && openPatientKey) {
+      return el('button', { class: 'btn ghost sm back-link', type: 'button', onclick: () => { openId = null; openKind = null; $('resultView').replaceChildren(); openPatient(openPatientKey); } }, '← ' + (patients().find((p) => p.key === openPatientKey) || { label: 'Paciente' }).label);
+    }
+    return el('button', { class: 'btn ghost sm back-mobile', type: 'button', onclick: () => { closeDetail(); renderList(); } }, '← Voltar');
   }
 
   async function remove(id) {
@@ -958,7 +1248,7 @@
     if (!a || a.kind !== 'clin') { try { await api('/api/doctor/links/' + id, { method: 'DELETE' }); } catch {} }
     apps = apps.filter((x) => x.id !== id);
     markRemoved([id]);
-    if (openId === id) { openId = null; $('resultView').replaceChildren(); }
+    if (openId === id) closeDetail();
     persist();
     renderList();
   }
@@ -968,12 +1258,11 @@
     await Promise.all(apps.filter((a) => a.kind !== 'clin').map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
     markRemoved(apps.map((a) => a.id));
     apps = [];
-    openId = null;
-    $('resultView').replaceChildren();
+    closeDetail();
+    closePatient();
     persist();
     renderList();
   }
-  $('clearAllBtn').addEventListener('click', () => clearAll(false));
 
   // ------------------------------------------------------------ busca de resultados
   function startPolling() {
@@ -1014,6 +1303,7 @@
       a.result = data;
       a.status = 'received';
       a.unseen = true;
+      a.review = true; // fica na caixa de entrada até o médico marcar como concluído
       // Resultado já está neste navegador: apaga a cópia cifrada do servidor
       // (no modo Google, só depois de guardado no cofre, para os outros aparelhos o receberem).
       if (vault) a.purge = true;
@@ -1049,7 +1339,8 @@
     const a = apps.find((x) => x.id === id);
     if (!a || !a.result) return;
     openId = id;
-    a.unseen = false;
+    openKind = 'result';
+    if (a.unseen) a.unseen = false;
     persist();
     updateTitle();
     renderList();
@@ -1095,34 +1386,52 @@
       );
     });
 
+    const key = patientKey(a.label);
     view.replaceChildren(el('div', { class: 'card' },
-      el('div', { class: 'btn-row list-head' },
-        el('h2', { class: 'm0', text: 'Resultados' + (a.label ? ' — ' + a.label : '') }),
-        el('div', { class: 'btn-row' },
+      backButton(a),
+      el('div', { class: 'detail-head' },
+        el('div', { class: 'detail-title' },
+          el('h2', { class: 'm0', text: a.label || 'Paciente sem identificação' }),
+          el('div', { class: 'result-meta' },
+            `${a.kind === 'clin' ? 'Preenchido pelo médico em' : 'Respondido em'} ${new Date(r.submittedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
+            key && section !== 'patients' ? el('span', null, ' · ', el('button', { class: 'linklike', type: 'button', onclick: () => goPatient(key) }, 'ver evolução →')) : null)),
+        el('div', { class: 'btn-row m0' },
           el('button', { class: 'btn sm', type: 'button', onclick: () => copy(resultText(a), 'Resultado copiado') }, 'Copiar resultado'),
           el('button', { class: 'btn sm', type: 'button', onclick: () => copy(itemsCompactText(a), 'Itens copiados') }, 'Copiar item a item'),
           el('button', { class: 'btn sm', type: 'button', onclick: () => { document.querySelectorAll('details.items').forEach((d) => (d.open = true)); window.print(); } }, 'Imprimir / PDF'),
-          el('button', { class: 'btn ghost sm', type: 'button', onclick: () => { openId = null; view.replaceChildren(); renderList(); } }, 'Fechar')
-        )
-      ),
-      el('div', { class: 'result-meta', text: `${a.kind === 'clin' ? 'Preenchido pelo médico em' : 'Respondido em'} ${new Date(r.submittedAt).toLocaleString('pt-BR')}` }),
-      summaryNode(r),
+          toReview(a) ? el('button', { class: 'btn primary sm', type: 'button', title: 'Tira da caixa de entrada (fica no Histórico e na página do paciente)', onclick: () => setDone(a.id, true) }, '✓ Concluído') : null,
+          moreButton(a))),
+      summaryNode(r, a),
       scaleNodes
     ));
-    view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    detailOpened();
   }
 
   /** Resumo no topo: alertas primeiro e uma linha por escala (clicar leva ao detalhe). */
-  function summaryNode(r) {
+  function summaryNode(r, a) {
     const ids = r.scales.filter((s) => SCALES[s]);
     const scores = ids.map((sid) => [sid, SCALES[sid].score(r.answers[sid] || {})]);
     const alerts = scores.flatMap(([sid, sc]) => sc.alerts.map((t) => `${SCALES[sid].short}: ${t}`));
+    // comparação com a aplicação anterior do mesmo paciente
+    const p = a && patientKey(a.label) ? patients().find((x) => x.key === patientKey(a.label)) : null;
+    const ser = p ? new Map(series(p).map((x) => [x.sid, x.points])) : new Map();
+    const prevText = (sid) => {
+      const pts = ser.get(sid) || [];
+      const i = pts.findIndex((x) => x.id === a.id);
+      if (i < 1) return null;
+      const prev = pts[i - 1], cur = pts[i];
+      if (prev.value === null || cur.value === null) return `anterior (${fmtDate(prev.at)}): ${prev.short}`;
+      const d = cur.value - prev.value;
+      return `anterior (${fmtDate(prev.at)}): ${fmtNum(prev.value)} ${d > 0 ? '↑ +' + fmtNum(d) : d < 0 ? '↓ −' + fmtNum(-d) : '= sem mudança'}`;
+    };
+    const showRows = ids.length > 1 || ids.some((sid) => prevText(sid));
     return el('div', { class: 'summary-wrap' },
       alerts.length ? el('div', { class: 'summary-alerts' }, alerts.map((t) => el('div', { class: 'notice danger', text: '⚠ ' + t }))) : null,
-      ids.length > 1 ? el('div', { class: 'summary' }, scores.map(([sid, sc]) => el('button', {
+      showRows ? el('div', { class: 'summary' }, scores.map(([sid, sc]) => el('button', {
         class: 'summary-row', type: 'button',
         onclick: () => document.getElementById('res_' + sid)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-      }, el('span', { class: 'name', text: SCALES[sid].short }), el('span', { class: `badge l${sc.level}`, text: sc.headline })))) : null);
+      }, el('span', { class: 'name', text: SCALES[sid].short }), el('span', { class: `badge l${sc.level}`, text: sc.headline }),
+        prevText(sid) ? el('span', { class: 'prev', text: prevText(sid) }) : null))) : null);
   }
 
   // ------------------------------------------------------------ textos para copiar

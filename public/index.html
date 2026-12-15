@@ -11,6 +11,11 @@
   <header class="topbar">
     <div class="inner">
       <div class="brand"><div class="brand-mark">Ψ</div><span>Escalas Psiq</span></div>
+      <nav class="appnav hidden" id="appNav" aria-label="Seções">
+        <button class="nav-btn" type="button" id="navInbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg><span>Caixa de entrada</span><span class="nav-count hidden" id="inboxCount"></span></button>
+        <button class="nav-btn" type="button" id="navPatients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.7c2 .7 3.2 2.6 3.5 5.3"/></svg><span>Pacientes</span></button>
+        <button class="nav-btn nav-new" type="button" id="navNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Nova aplicação</span></button>
+      </nav>
       <div class="spacer"></div>
       <span class="user-email small hidden" id="userEmail"></span>
       <button class="btn ghost sm hidden" id="logoutBtn" type="button">Sair</button>
@@ -64,6 +69,7 @@
       <button class="btn ghost sm" type="button" id="noticeOk">Entendi</button>
     </div>
 
+    <section class="no-print" id="newView">
     <section class="no-print" id="homeView">
       <h1 class="home-title">O que você quer aplicar?</h1>
       <div class="mode-grid">
@@ -129,24 +135,37 @@
         <div id="accessList"></div>
       </div>
     </section>
-
-    <section class="no-print" id="listSection">
-      <div class="btn-row list-head">
-        <div class="tabs" role="tablist">
-          <button class="tab active" type="button" role="tab" id="tabApps">Aplicações</button>
-          <button class="tab" type="button" role="tab" id="tabPatients">Pacientes</button>
-        </div>
-        <button class="btn ghost sm danger hidden" id="clearAllBtn" type="button">Apagar tudo</button>
-      </div>
-      <div class="filters" id="filters">
-        <input type="search" id="listSearch" placeholder="Buscar paciente…" autocomplete="off" aria-label="Buscar paciente">
-        <div class="chips-row" id="filterChips"></div>
-      </div>
-      <div class="app-list hidden" id="patientList"></div>
-      <div class="app-list" id="list"></div>
     </section>
 
-    <section class="no-print" id="patientView"></section>
+    <section class="split no-print hidden" id="inboxView">
+      <div class="pane list-pane">
+        <div class="pane-head">
+          <h1 class="pane-title">Caixa de entrada</h1>
+          <input type="search" id="listSearch" placeholder="Buscar paciente…" autocomplete="off" aria-label="Buscar paciente">
+          <div class="chips-row" id="filterChips"></div>
+        </div>
+        <div class="rows" id="list"></div>
+      </div>
+      <div class="pane detail-pane" id="inboxDetail">
+        <div class="detail-empty" id="inboxEmpty">Escolha um item à esquerda para ver o resultado.</div>
+      </div>
+    </section>
+
+    <section class="split no-print hidden" id="patientsView">
+      <div class="pane list-pane">
+        <div class="pane-head">
+          <h1 class="pane-title">Pacientes <span class="muted" id="patientCount"></span></h1>
+          <input type="search" id="patientSearch" placeholder="Buscar paciente…" autocomplete="off" aria-label="Buscar paciente">
+          <div class="chips-row" id="patientSort"></div>
+        </div>
+        <div class="rows" id="patientList"></div>
+      </div>
+      <div class="pane detail-pane" id="patientDetail">
+        <div class="detail-empty" id="patientEmpty">Escolha um paciente para ver a evolução e as aplicações.</div>
+        <section id="patientView"></section>
+      </div>
+    </section>
+
     <section id="resultView"></section>
   </main>
 
