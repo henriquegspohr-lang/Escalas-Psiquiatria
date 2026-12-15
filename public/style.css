@@ -480,3 +480,10 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .btn.big { padding: 14px 28px; font-size: 1.05rem; }
 .step-of { margin: 10px 0 -6px; }
 .progress > div { transition: width .25s ease; }
+
+/* evolução no celular: título em cima, botões numa linha abaixo */
+@media (max-width: 600px) {
+  .patient-card .result-actions { flex-direction: column; align-items: stretch; gap: 10px; }
+  .patient-card .result-actions .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .patient-card .result-actions .btn-row .btn.ghost { margin-left: auto; }
+}

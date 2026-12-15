@@ -79,7 +79,7 @@ gratuitas, no GitHub e no Render.
 4. O Render lê o `render.yaml` e pede o valor de **DOCTOR_PASSWORD**. Digite a senha que você vai usar
    para entrar no painel. Use uma senha forte, com pelo menos 12 caracteres.
 5. Clique em **Apply** / **Deploy**. Em 1 ou 2 minutos aparece o endereço do site, algo como
-   `https://escalas-psiquiatria.onrender.com`.
+   `https://escalaspsiq.onrender.com`.
 6. Abra esse endereço, entre com a senha e pronto.
 
 **Plano:** o `render.yaml` usa o plano **Starter** (cerca de US$ 7/mês), que fica sempre ligado. Para
@@ -120,8 +120,8 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
    Em **Público-alvo**, clique em **Publicar app** (os escopos usados — nome e e-mail — não exigem verificação do Google).
 3. Menu **Credenciais → Criar credenciais → ID do cliente OAuth** (ou **Google Auth Platform → Clientes → Criar cliente**):
    - Tipo: **Aplicativo da Web**
-   - Origens JavaScript autorizadas: `https://escalaspsi.onrender.com`
-   - URIs de redirecionamento autorizados: `https://escalaspsi.onrender.com/auth/callback`
+   - Origens JavaScript autorizadas: `https://escalaspsiq.onrender.com`
+   - URIs de redirecionamento autorizados: `https://escalaspsiq.onrender.com/auth/callback`
    - Criar → copie o **ID do cliente** e a **Chave secreta do cliente**.
 4. No Render, serviço → **Environment** → cadastre:
    - `GOOGLE_CLIENT_ID` = ID do cliente
@@ -140,7 +140,7 @@ O cofre precisa do Upstash (seção acima) para não se perder quando o servidor
 |-------------------|--------|----------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Ativam o login com Google (uma conta por médico, com cofre). |
 | `ALLOWED_EMAILS`  | —      | E-mails dos administradores (sempre têm acesso e aprovam os pedidos dos colegas). |
-| `PUBLIC_URL`      | —      | Opcional. Endereço do site (ex.: `https://escalaspsi.onrender.com`), se o redirecionamento do Google falhar. |
+| `PUBLIC_URL`      | —      | Opcional. Endereço do site (ex.: `https://escalaspsiq.onrender.com`), se o redirecionamento do Google falhar. |
 | `SESSION_SECRET`  | —      | Opcional. Texto aleatório extra para assinar o cookie de sessão. |
 | `DOCTOR_PASSWORD` | —      | Senha única do painel (usada só sem login com Google). Sem nenhum dos dois, o painel abre direto. |
 | `PORT`            | 3000   | Porta HTTP.                                                    |

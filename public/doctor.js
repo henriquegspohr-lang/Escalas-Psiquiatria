@@ -620,7 +620,8 @@
     return d === 1 ? 'expira em 1 dia' : `expira em ${d} dias`;
   }
   /** Chave do paciente: a identificação sem acentos, maiúsculas ou espaços repetidos. */
-  const patientKey = (label) => String(label || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // Mesma pessoa mesmo com diferenças de maiúsculas, acentos, pontuação e espaços ("Maria S." = "maria s").
+  const patientKey = (label) => String(label || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const isPending = (a) => !a.result && a.kind !== 'clin' && a.status === 'pending' && !(a.expiresAt && a.expiresAt < Date.now());
 
   let listTab = 'apps';
@@ -698,9 +699,7 @@
   }
 
   function renderPatientNames() {
-    const seen = new Map();
-    apps.forEach((a) => { const k = patientKey(a.label); if (k && !seen.has(k)) seen.set(k, a.label.trim()); });
-    $('patientNames').replaceChildren(...[...seen.values()].map((v) => el('option', { value: v })));
+    $('patientNames').replaceChildren(...patients().map((p) => el('option', { value: p.label })));
   }
 
   /** Agrupa as aplicações por paciente (identificação igual, sem diferenciar acentos e maiúsculas). */
@@ -709,10 +708,16 @@
     for (const a of apps) {
       const k = patientKey(a.label);
       if (!k) continue;
-      if (!map.has(k)) map.set(k, { key: k, label: a.label.trim(), apps: [] });
+      if (!map.has(k)) map.set(k, { key: k, apps: [] });
       map.get(k).apps.push(a);
     }
-    return [...map.values()].map((p) => ({ ...p, last: Math.max(...p.apps.map((a) => a.createdAt)) })).sort((x, y) => y.last - x.last);
+    // Nome exibido: a forma mais usada para o paciente (em empate, a mais recente).
+    const label = (list) => {
+      const n = new Map();
+      for (const a of list) { const l = a.label.trim().replace(/\s+/g, ' '); n.set(l, (n.get(l) || 0) + 1); }
+      return [...n.entries()].reduce((best, cur) => (cur[1] > best[1] ? cur : best))[0];
+    };
+    return [...map.values()].map((p) => ({ ...p, label: label(p.apps), last: Math.max(...p.apps.map((a) => a.createdAt)) })).sort((x, y) => y.last - x.last);
   }
 
   function renderPatients() {
