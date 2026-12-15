@@ -633,6 +633,8 @@
     ['pending', 'Aguardando', isPending],
     ['done', 'Respondidas', (a) => !!a.result],
   ];
+  attachSuggest($('label'));
+  attachSuggest($('clinLabel'));
   $('listSearch').addEventListener('input', (e) => { listQuery = patientKey(e.target.value); renderList(); });
   $('tabApps').addEventListener('click', () => { listTab = 'apps'; renderList(); });
   $('tabPatients').addEventListener('click', () => { listTab = 'patients'; renderList(); });
@@ -698,8 +700,63 @@
     toast(clin ? 'Mesmo paciente e escalas marcados. Clique em Preencher.' : 'Mesmo paciente e escalas marcados. Confira e clique em Gerar link.');
   }
 
-  function renderPatientNames() {
-    $('patientNames').replaceChildren(...patients().map((p) => el('option', { value: p.label })));
+  function renderPatientNames() {} // a lista é montada na hora, em attachSuggest
+
+  /** Sugestões de pacientes já atendidos ao digitar a identificação (substitui o datalist do navegador). */
+  function attachSuggest(input) {
+    const box = el('div', { class: 'suggest', role: 'listbox', id: input.id + 'Suggest' });
+    box.hidden = true;
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', box.id);
+    input.setAttribute('aria-expanded', 'false');
+    input.parentNode.classList.add('suggest-host');
+    input.after(box);
+    let items = [], active = -1;
+    const close = () => { box.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); };
+    const pick = (p) => { input.value = p.label; close(); input.dispatchEvent(new Event('change')); };
+    const paint = () => [...box.querySelectorAll('.suggest-item')].forEach((n, i) => {
+      n.classList.toggle('active', i === active);
+      n.setAttribute('aria-selected', i === active ? 'true' : 'false');
+      if (i === active) n.scrollIntoView({ block: 'nearest' });
+    });
+    const open = () => {
+      const q = patientKey(input.value);
+      const all = patients();
+      // primeiro quem tem uma palavra começando pelo texto digitado, depois quem só o contém
+      const starts = (p) => p.key.split(' ').some((w) => w.startsWith(q)) || p.key.startsWith(q);
+      items = !q ? all.slice(0, 8) : [...all.filter(starts), ...all.filter((p) => !starts(p) && p.key.includes(q))].slice(0, 8);
+      // nada a sugerir, ou o texto já é exatamente o único paciente encontrado
+      if (!items.length || (items.length === 1 && items[0].key === q)) return close();
+      active = -1;
+      box.replaceChildren(
+        el('div', { class: 'suggest-head', text: q ? 'Pacientes encontrados' : 'Pacientes recentes' }),
+        ...items.map((p, i) => {
+          const lastScores = latestScores(p).filter((x) => x.value !== null).slice(0, 3).map((x) => `${SCALES[x.sid].short} ${fmtNum(x.value)}`).join(' · ');
+          return el('div', {
+            class: 'suggest-item', role: 'option', 'aria-selected': 'false',
+            onmousedown: (e) => { e.preventDefault(); pick(p); },
+            onmouseenter: () => { active = i; paint(); },
+          },
+            el('span', { class: 'suggest-avatar', text: (p.label.match(/[A-Za-zÀ-ÿ0-9]/) || ['?'])[0].toUpperCase() }),
+            el('span', { class: 'suggest-text' },
+              el('span', { class: 'suggest-name', text: p.label }),
+              el('span', { class: 'suggest-meta', text: `${p.apps.length === 1 ? '1 aplicação' : p.apps.length + ' aplicações'} · última em ${fmtDate(p.last)}${lastScores ? ' · ' + lastScores : ''}` })));
+        }));
+      box.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    };
+    let blurTimer = null;
+    input.addEventListener('focus', () => { clearTimeout(blurTimer); open(); });
+    input.addEventListener('input', open);
+    input.addEventListener('blur', () => { clearTimeout(blurTimer); blurTimer = setTimeout(close, 120); });
+    input.addEventListener('keydown', (e) => {
+      if (box.hidden) { if (e.key === 'ArrowDown') { open(); e.preventDefault(); } return; }
+      if (e.key === 'ArrowDown') { active = (active + 1) % items.length; paint(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { active = (active - 1 + items.length) % items.length; paint(); e.preventDefault(); }
+      else if (e.key === 'Enter' && active >= 0) { pick(items[active]); e.preventDefault(); }
+      else if (e.key === 'Escape') { close(); e.preventDefault(); }
+    });
   }
 
   /** Agrupa as aplicações por paciente (identificação igual, sem diferenciar acentos e maiúsculas). */

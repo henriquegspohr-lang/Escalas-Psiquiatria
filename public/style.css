@@ -487,3 +487,23 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
   .patient-card .result-actions .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .patient-card .result-actions .btn-row .btn.ghost { margin-left: auto; }
 }
+
+/* sugestões de pacientes (substitui a lista nativa do navegador) */
+.suggest-host { position: relative; }
+.suggest {
+  position: absolute; left: 0; right: 0; top: 100%; margin-top: 6px; z-index: 30;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 8px 28px rgba(16, 32, 36, 0.14); padding: 6px; max-height: 320px; overflow-y: auto;
+}
+.suggest[hidden] { display: none; }
+.suggest-head { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); padding: 6px 10px 4px; }
+.suggest-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.suggest-item.active { background: var(--accent-soft); }
+.suggest-avatar {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 0.85rem;
+}
+.suggest-item.active .suggest-avatar { background: var(--accent); color: var(--accent-ink); }
+.suggest-text { display: flex; flex-direction: column; min-width: 0; }
+.suggest-name { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggest-meta { font-size: 0.8rem; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
