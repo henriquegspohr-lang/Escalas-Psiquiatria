@@ -939,7 +939,10 @@
       }
       await showVault();
     } catch (err) {
-      if (err.message !== 'unauthorized') showLogin();
+      if (err.message === 'unauthorized') return;
+      showLogin();
+      $('googleMsg').textContent = 'O servidor não conseguiu abrir o seu cofre (erro no armazenamento). Tente de novo em instantes; se continuar, avise o administrador.';
+      $('logoutBtn').classList.remove('hidden');
     }
   })();
 })();

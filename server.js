@@ -148,15 +148,19 @@ async function saveVault(uid, v) {
 
 /** Resolve quando os links gravados foram carregados (ou de imediato, sem Redis). */
 let ready = Promise.resolve();
+let persistOk = PERSIST; // vira false se o Redis não responder (ex.: token errado) e o painel mostra o aviso
 if (PERSIST) {
   ready = (async () => {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         await loadLinks();
         if (GOOGLE) await loadAccess();
+        persistOk = true;
         return;
       } catch (err) {
+        persistOk = false;
         console.error(`[persistência] falha ao carregar links (tentativa ${attempt}):`, err.message);
+        if (/HTTP 40[13]/.test(err.message)) console.error('[persistência] O Upstash recusou o acesso: confira UPSTASH_REDIS_REST_TOKEN (token normal da seção REST API, não o read-only).');
         await new Promise((r) => setTimeout(r, 1500 * attempt));
       }
     }
@@ -351,7 +355,7 @@ async function handleApi(req, res, pathname) {
       mode: AUTH_MODE,
       user: u && GOOGLE ? { email: u.email, name: u.name, id: u.uid, admin: isAdminEmail(u.email) } : null,
       linkTtlHours: LINK_TTL_HOURS,
-      persistent: PERSIST,
+      persistent: PERSIST && persistOk,
     });
   }
 
