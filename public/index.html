@@ -37,28 +37,30 @@
   <main class="wrap" id="vaultView" hidden>
     <div class="card login-card">
       <form id="vaultCreate" class="hidden">
-        <h1>Crie a frase do cofre</h1>
-        <p class="small">Seus links e resultados ficam guardados num <strong>cofre cifrado</strong>, que você abre em qualquer aparelho em que entrar. A frase é a chave: <strong>só você a conhece</strong> — nem o servidor, nem o administrador conseguem ler o cofre.</p>
-        <p class="small muted">Use uma frase longa e fácil de lembrar (mínimo de 10 caracteres), por exemplo três ou quatro palavras sem relação entre si. <strong>Se esquecer a frase, o conteúdo do cofre não pode ser recuperado.</strong> Cada aparelho pede a frase só na primeira vez.</p>
-        <label class="field"><span>Frase do cofre</span><input type="password" id="vaultNew1" autocomplete="new-password" minlength="10" required></label>
-        <label class="field"><span>Repita a frase</span><input type="password" id="vaultNew2" autocomplete="new-password" minlength="10" required></label>
+        <h1>Crie a senha do cofre</h1>
+        <p class="small">Seus links e resultados ficam num <strong>cofre cifrado</strong>, que só abre com esta senha: nem o servidor, nem o administrador conseguem lê-lo.</p>
+        <p class="small muted">Ela é pedida <strong>só na primeira vez em cada aparelho</strong>; depois o painel abre direto. Deixe o navegador salvá-la quando ele oferecer. <strong>Se esquecer a senha, o conteúdo do cofre não pode ser recuperado</strong> (é preciso criar um cofre novo).</p>
+        <input type="email" class="hidden" id="vaultUser1" autocomplete="username" tabindex="-1" aria-hidden="true">
+        <label class="field"><span>Senha do cofre</span><input type="password" id="vaultNew1" autocomplete="new-password" required></label>
+        <label class="field"><span>Repita a senha</span><input type="password" id="vaultNew2" autocomplete="new-password" required></label>
         <p class="small" id="vaultCreateMsg" role="alert"></p>
         <button class="btn primary" type="submit">Criar cofre</button>
       </form>
       <form id="vaultUnlock" class="hidden">
-        <h1>Abrir o cofre</h1>
-        <p class="small muted">Digite a frase do cofre para ver seus links e resultados neste aparelho. Ela é pedida só na primeira vez em cada aparelho.</p>
-        <label class="field"><span>Frase do cofre</span><input type="password" id="vaultPhrase" autocomplete="current-password" required></label>
+        <h1>Senha do cofre</h1>
+        <p class="small muted">Digite a senha do cofre para ver seus links e resultados neste aparelho. Ela é pedida só na primeira vez em cada aparelho.</p>
+        <input type="email" class="hidden" id="vaultUser2" autocomplete="username" tabindex="-1" aria-hidden="true">
+        <label class="field"><span>Senha do cofre</span><input type="password" id="vaultPhrase" autocomplete="current-password" required></label>
         <p class="small" id="vaultUnlockMsg" role="alert"></p>
         <button class="btn primary" type="submit">Abrir</button>
-        <button class="btn ghost sm" type="button" id="vaultForgot">Esqueci a frase</button>
+        <button class="btn ghost sm" type="button" id="vaultForgot">Esqueci a senha</button>
       </form>
     </div>
   </main>
 
   <main class="wrap" id="mainView" hidden>
     <div class="notice warn no-print save-notice" id="saveNotice">
-      <div><span class="hidden" id="vaultNotice"><strong>Resultados guardados no seu cofre cifrado.</strong> <span class="long">Os links e resultados aparecem em qualquer aparelho em que você entrar com sua conta e a frase do cofre, por até 30 dias. Só você consegue lê-los. Copie para o prontuário o que precisar.</span><span class="short">No seu cofre cifrado, por até 30 dias.</span></span><span id="localNotice"><strong>Resultados guardados só neste navegador.</strong> <span class="long">Você pode fechar o navegador: os links e resultados continuam aqui, neste computador e neste navegador, por até 30 dias (não aparecem em outro aparelho). Copie para o prontuário o que precisar e use o painel apenas em um computador pessoal.</span><span class="short">Resultados guardados só neste navegador, por até 30 dias.</span></span><span class="hidden persist-warn" id="persistWarn"><strong>Atenção:</strong> o servidor está sem armazenamento persistente — links ainda não respondidos se perdem se ele reiniciar ou “dormir”.</span></div>
+      <div><span class="hidden" id="vaultNotice"><strong>Resultados guardados no seu cofre cifrado.</strong> <span class="long">Os links e resultados aparecem em qualquer aparelho em que você entrar com sua conta (a senha do cofre é pedida só na primeira vez em cada aparelho), por até 30 dias. Só você consegue lê-los. Copie para o prontuário o que precisar.</span><span class="short">No seu cofre cifrado, por até 30 dias.</span></span><span id="localNotice"><strong>Resultados guardados só neste navegador.</strong> <span class="long">Você pode fechar o navegador: os links e resultados continuam aqui, neste computador e neste navegador, por até 30 dias (não aparecem em outro aparelho). Copie para o prontuário o que precisar e use o painel apenas em um computador pessoal.</span><span class="short">Resultados guardados só neste navegador, por até 30 dias.</span></span><span class="hidden persist-warn" id="persistWarn"><strong>Atenção:</strong> o servidor está sem armazenamento persistente — links ainda não respondidos se perdem se ele reiniciar ou “dormir”.</span></div>
       <button class="btn ghost sm" type="button" id="noticeOk">Entendi</button>
     </div>
 

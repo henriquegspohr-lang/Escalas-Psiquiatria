@@ -14,7 +14,7 @@
   let openAccess = false;
   let mode = 'password'; // 'google' | 'password' | 'open'
   let user = null; // { id, email, name } no modo Google
-  // Cofre (modo Google): { key, salt, version } — key é derivada da frase do cofre, nunca vai ao servidor.
+  // Cofre (modo Google): { key, salt, version } — key é derivada da senha do cofre, nunca vai ao servidor.
   let vault = null;
   const vaultSlot = () => 'cofre:' + user.id;
   const delSlot = () => STORE + ':apagados';
@@ -119,7 +119,7 @@
           return;
         } catch (err) {
           if (err.status !== 409 || !err.data) throw err;
-          if (err.data.data && err.data.data.salt !== vault.salt) { lockVault(); throw err; } // a frase foi trocada em outro aparelho
+          if (err.data.data && err.data.data.salt !== vault.salt) { lockVault(); throw err; } // a senha foi trocada em outro aparelho
           await absorb(err.data);
         }
       }
@@ -163,6 +163,7 @@
     const exists = !!remoteVault.data;
     $('vaultCreate').classList.toggle('hidden', exists);
     $('vaultUnlock').classList.toggle('hidden', !exists);
+    $('vaultUser1').value = $('vaultUser2').value = user.email;
     $(exists ? 'vaultPhrase' : 'vaultNew1').focus();
   }
   async function openVault(key, salt) {
@@ -181,8 +182,8 @@
     const p1 = $('vaultNew1').value;
     const msg = $('vaultCreateMsg');
     msg.textContent = '';
-    if (p1.trim().length < 10) { msg.textContent = 'Use pelo menos 10 caracteres.'; return; }
-    if (p1 !== $('vaultNew2').value) { msg.textContent = 'As duas frases não são iguais.'; return; }
+    if (!p1) { msg.textContent = 'Digite uma senha.'; return; }
+    if (p1 !== $('vaultNew2').value) { msg.textContent = 'As duas senhas não são iguais.'; return; }
     msg.textContent = 'Criando o cofre…';
     try {
       const salt = window.E2E.newSalt();
@@ -208,7 +209,7 @@
       showMain();
     } catch (err) {
       vault = null;
-      if (err.status === 409) { msg.textContent = 'O cofre foi criado em outro aparelho. Use a frase de lá.'; showVault(); return; }
+      if (err.status === 409) { msg.textContent = 'O cofre foi criado em outro aparelho. Use a senha de lá.'; showVault(); return; }
       msg.textContent = 'Não foi possível criar o cofre: ' + err.message;
     }
   });
@@ -220,7 +221,7 @@
     try {
       const salt = remoteVault.data.salt;
       const key = await window.E2E.vaultKey($('vaultPhrase').value, salt);
-      try { await window.E2E.vaultOpen(key, remoteVault.data); } catch { msg.textContent = 'Frase incorreta.'; return; }
+      try { await window.E2E.vaultOpen(key, remoteVault.data); } catch { msg.textContent = 'Senha incorreta.'; return; }
       $('vaultPhrase').value = '';
       msg.textContent = '';
       await openVault(key, salt);
@@ -230,7 +231,7 @@
   });
 
   $('vaultForgot').addEventListener('click', () => {
-    if (!confirm('Sem a frase, o conteúdo do cofre não pode ser recuperado. Criar um cofre novo e vazio? Os links e resultados guardados no cofre antigo serão perdidos em todos os aparelhos.')) return;
+    if (!confirm('Sem a senha, o conteúdo do cofre não pode ser recuperado. Criar um cofre novo e vazio? Os links e resultados guardados no cofre antigo serão perdidos em todos os aparelhos.')) return;
     $('vaultUnlock').classList.add('hidden');
     $('vaultCreate').classList.remove('hidden');
     $('vaultNew1').focus();
@@ -352,7 +353,7 @@
 
   $('logoutBtn').addEventListener('click', async () => {
     if (mode === 'google') {
-      if (!confirm('Sair deste aparelho? Seus links e resultados continuam no cofre; para vê-los de novo aqui, entre com o Google e digite a frase do cofre.')) return;
+      if (!confirm('Sair deste aparelho? Seus links e resultados continuam no cofre; para vê-los de novo aqui, entre com o Google e digite a senha do cofre.')) return;
       clearTimeout(syncTimer);
       if (vault) { try { await syncNow(); } catch {} }
       try {

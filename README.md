@@ -29,10 +29,10 @@ Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e a
   nunca enviam essa parte ao servidor. Por isso o servidor não consegue ler as respostas.
 - Quando o painel do médico recebe o resultado, a cópia cifrada é **apagada do servidor**.
 - **Com login do Google (recomendado):** cada médico tem sua conta e seu **cofre cifrado**. Links, chaves e
-  resultados são cifrados no navegador com a **frase do cofre** (PBKDF2-SHA256, 310 mil iterações + AES-GCM 256)
+  resultados são cifrados no navegador com a **senha do cofre** (PBKDF2-SHA256, 310 mil iterações + AES-GCM 256)
   e só esse conteúdo cifrado vai ao servidor, para aparecer em qualquer aparelho em que o médico entrar.
-  O servidor e o administrador não conseguem ler o cofre; sem a frase, ele não pode ser recuperado.
-  Cada aparelho pede a frase só na primeira vez. **Sair** esquece a chave neste aparelho (o cofre continua).
+  O servidor e o administrador não conseguem ler o cofre; sem a senha, ele não pode ser recuperado.
+  Cada aparelho pede a senha só na primeira vez. **Sair** esquece a chave neste aparelho (o cofre continua).
 - **Sem login do Google:** os links, as chaves e os resultados ficam **só no navegador do médico**
   (`localStorage`), por até 30 dias, e não aparecem em outro aparelho. O botão **Sair** apaga tudo deste navegador.
 - O paciente pode parar e continuar depois: o progresso fica salvo no aparelho dele até o envio.
@@ -129,7 +129,7 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
      Os colegas não precisam estar nessa lista: quando entram com o Google pela primeira vez, viram um
      **pedido de acesso**, que o administrador aprova, recusa ou retira no próprio painel ("Acesso de colegas").
    - Pode apagar `DOCTOR_PASSWORD` (com o Google ativo, a senha deixa de ser usada).
-5. **Save.** No primeiro acesso, cada médico cria a sua **frase do cofre**.
+5. **Save.** No primeiro acesso, cada médico cria a sua **senha do cofre**.
 
 O cofre precisa do Upstash (seção acima) para não se perder quando o servidor reinicia.
 
