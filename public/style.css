@@ -407,3 +407,7 @@ table.answers tr.sec td { background: #f3f5f4; font-weight: 650; color: var(--in
 .legal h1 { font-size: 1.25rem; margin: 1.2em 0 0.5em; }
 .legal h1:first-child { margin-top: 0; }
 .legal p { line-height: 1.55; margin: 0 0 0.8em; }
+.user-email { margin-right: 10px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+.google-btn { display: block; text-align: center; text-decoration: none; margin-bottom: 8px; }
+#vaultForgot { margin-left: 8px; }
+@media (max-width: 560px) { .user-email { display: none; } }

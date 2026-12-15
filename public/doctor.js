@@ -4,13 +4,20 @@
   const { SCALES, ORDER, CLIN_ORDER, forEachItem, itemsText, answerLabel, isVisible, optionsFor, sanitize } = window.Escalas;
   const $ = (id) => document.getElementById(id);
 
-  const STORE = 'aplicacoes';
-  const KEEP_DAYS = 30; // resultados guardados neste navegador por até 30 dias
+  const LEGACY_STORE = 'aplicacoes';
+  let STORE = LEGACY_STORE; // no modo Google: 'aplicacoes:<conta>' (cada médico com a sua lista)
+  const KEEP_DAYS = 30; // resultados guardados por até 30 dias
   const POLL_MS = 5000;
-  let apps = load();
+  let apps = [];
   let openId = null;
   let pollTimer = null;
   let openAccess = false;
+  let mode = 'password'; // 'google' | 'password' | 'open'
+  let user = null; // { id, email, name } no modo Google
+  // Cofre (modo Google): { key, salt, version } — key é derivada da frase do cofre, nunca vai ao servidor.
+  let vault = null;
+  const vaultSlot = () => 'cofre:' + user.id;
+  const delSlot = () => STORE + ':apagados';
 
   // ------------------------------------------------------------ armazenamento (neste navegador, por até KEEP_DAYS dias)
   function load() {
@@ -28,9 +35,206 @@
     const limit = Date.now() - KEEP_DAYS * 864e5;
     return list.filter((a) => a && a.createdAt >= limit);
   }
-  function persist() {
+  function persist(skipSync) {
     try { localStorage.setItem(STORE, JSON.stringify(apps)); } catch {}
+    if (!skipSync) scheduleSync();
   }
+  // Ids apagados (para que um aparelho não traga de volta o que outro apagou), guardados por KEEP_DAYS.
+  function loadRemoved() {
+    if (mode !== 'google') return {};
+    let r = {};
+    try { r = JSON.parse(localStorage.getItem(delSlot()) || '{}') || {}; } catch {}
+    const limit = Date.now() - KEEP_DAYS * 864e5;
+    for (const id of Object.keys(r)) if (!(r[id] >= limit)) delete r[id];
+    return r;
+  }
+  function markRemoved(ids) {
+    if (mode !== 'google') return;
+    const r = loadRemoved();
+    for (const id of ids) r[id] = Date.now();
+    try { localStorage.setItem(delSlot(), JSON.stringify(r)); } catch {}
+  }
+
+  // ------------------------------------------------------------ cofre (modo Google): sincroniza entre aparelhos
+  // Junta duas listas: união por id; quando as duas têm o mesmo item, fica a que já tem resultado.
+  function merge(a, b, removed) {
+    const limit = Date.now() - KEEP_DAYS * 864e5;
+    const map = new Map();
+    for (const x of [...a, ...b]) {
+      if (!x || !x.id || removed[x.id] || !(x.createdAt >= limit)) continue;
+      const cur = map.get(x.id);
+      if (!cur) { map.set(x.id, x); continue; }
+      const pick = cur.result ? cur : x.result ? x : cur.status === 'pending' ? x : cur;
+      map.set(x.id, pick);
+    }
+    return [...map.values()].sort((p, q) => q.createdAt - p.createdAt);
+  }
+  const strip = (list) => list.map(({ unseen, purge, ...rest }) => rest);
+  const sameDoc = (x, y) => JSON.stringify(strip(x)) === JSON.stringify(strip(y));
+
+  // Abre o conteúdo do cofre vindo do servidor e o junta à lista deste aparelho.
+  async function absorb(remote) {
+    vault.version = remote.version;
+    if (!remote.data) return true;
+    const doc = await window.E2E.vaultOpen(vault.key, remote.data);
+    const removed = { ...(doc.removed || {}), ...loadRemoved() };
+    try { localStorage.setItem(delSlot(), JSON.stringify(removed)); } catch {}
+    const local = load();
+    const merged = merge(local, doc.apps || [], removed);
+    // Marcações só deste aparelho: "não lido" e "apagar cópia do servidor".
+    const byId = new Map(local.map((x) => [x.id, x]));
+    for (let i = 0; i < merged.length; i++) {
+      const m = (merged[i] = { ...merged[i] });
+      const l = byId.get(m.id);
+      delete m.unseen;
+      delete m.purge;
+      if (l && l.purge && m.result) m.purge = true;
+      if (l && (l.unseen || (!l.result && m.result))) m.unseen = true;
+    }
+    const changed = !sameDoc(merged, apps);
+    apps = merged;
+    persist(true);
+    if (changed) { if (openId && !apps.some((a) => a.id === openId)) { openId = null; $('resultView').replaceChildren(); } renderList(); updateTitle(); }
+    // Diz se o cofre do servidor já está igual a esta lista.
+    return sameDoc(merged, merge(doc.apps || [], [], removed)) && Object.keys(loadRemoved()).every((id) => doc.removed && doc.removed[id]);
+  }
+
+  let syncTimer = null;
+  let syncing = null;
+  function scheduleSync(delay = 800) {
+    if (!vault) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { syncNow().catch(() => {}); }, delay);
+  }
+  async function syncNow() {
+    if (!vault) return;
+    if (syncing) { await syncing.catch(() => {}); return syncNow(); }
+    syncing = (async () => {
+      for (let tries = 0; tries < 5; tries++) {
+        const data = await window.E2E.vaultSeal(vault.key, vault.salt, { v: 1, apps: strip(apps), removed: loadRemoved() });
+        try {
+          const r = await api('/api/doctor/vault', { method: 'PUT', body: { data, base: vault.version } });
+          vault.version = r.version;
+          await purgeServerCopies();
+          return;
+        } catch (err) {
+          if (err.status !== 409 || !err.data) throw err;
+          if (err.data.data && err.data.data.salt !== vault.salt) { lockVault(); throw err; } // a frase foi trocada em outro aparelho
+          await absorb(err.data);
+        }
+      }
+    })();
+    try { await syncing; } finally { syncing = null; }
+  }
+  // Resultado recebido e já guardado no cofre: apaga a cópia cifrada do servidor.
+  async function purgeServerCopies() {
+    const done = apps.filter((a) => a.purge);
+    if (!done.length) return;
+    await Promise.all(done.map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
+    done.forEach((a) => delete a.purge);
+    persist(true);
+  }
+  async function pullVault() {
+    if (!vault || syncing) return;
+    const { version } = await api('/api/doctor/vault/version');
+    if (version === vault.version) return;
+    const remote = await api('/api/doctor/vault');
+    if (remote.data && remote.data.salt !== vault.salt) return lockVault();
+    if (!(await absorb(remote))) scheduleSync(0);
+  }
+  window.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden' && syncTimer) { clearTimeout(syncTimer); syncNow().catch(() => {}); }
+  });
+
+  function lockVault() {
+    vault = null;
+    try { localStorage.removeItem(vaultSlot()); } catch {}
+    showVault();
+  }
+
+  let remoteVault = null;
+  async function showVault() {
+    stopPolling();
+    $('loginView').hidden = true;
+    $('mainView').hidden = true;
+    $('vaultView').hidden = false;
+    $('logoutBtn').classList.remove('hidden');
+    remoteVault = await api('/api/doctor/vault');
+    const exists = !!remoteVault.data;
+    $('vaultCreate').classList.toggle('hidden', exists);
+    $('vaultUnlock').classList.toggle('hidden', !exists);
+    $(exists ? 'vaultPhrase' : 'vaultNew1').focus();
+  }
+  async function openVault(key, salt) {
+    vault = { key, salt, version: 0 };
+    STORE = 'aplicacoes:' + user.id;
+    apps = load();
+    const ok = await absorb(remoteVault);
+    try { localStorage.setItem(vaultSlot(), JSON.stringify({ key, salt })); } catch {}
+    remoteVault = null;
+    showMain();
+    if (!ok) scheduleSync(0);
+  }
+
+  $('vaultCreate').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p1 = $('vaultNew1').value;
+    const msg = $('vaultCreateMsg');
+    msg.textContent = '';
+    if (p1.trim().length < 10) { msg.textContent = 'Use pelo menos 10 caracteres.'; return; }
+    if (p1 !== $('vaultNew2').value) { msg.textContent = 'As duas frases não são iguais.'; return; }
+    msg.textContent = 'Criando o cofre…';
+    try {
+      const salt = window.E2E.newSalt();
+      const key = await window.E2E.vaultKey(p1, salt);
+      STORE = 'aplicacoes:' + user.id;
+      apps = load();
+      // Primeira vez: oferece trazer para o cofre o que já estava guardado só neste navegador.
+      let legacy = [];
+      try { legacy = JSON.parse(localStorage.getItem(LEGACY_STORE) || '[]'); } catch {}
+      if (legacy.length && confirm(`Há ${legacy.length} aplicação(ões) guardada(s) só neste navegador. Levar para o seu cofre?`)) {
+        apps = merge(apps, legacy, {});
+        try { localStorage.removeItem(LEGACY_STORE); } catch {}
+      }
+      vault = { key, salt, version: remoteVault ? remoteVault.version : 0 };
+      const data = await window.E2E.vaultSeal(key, salt, { v: 1, apps: strip(apps), removed: {} });
+      const r = await api('/api/doctor/vault', { method: 'PUT', body: { data, base: vault.version } });
+      vault.version = r.version;
+      try { localStorage.setItem(vaultSlot(), JSON.stringify({ key, salt })); } catch {}
+      persist(true);
+      $('vaultNew1').value = $('vaultNew2').value = '';
+      msg.textContent = '';
+      remoteVault = null;
+      showMain();
+    } catch (err) {
+      vault = null;
+      if (err.status === 409) { msg.textContent = 'O cofre foi criado em outro aparelho. Use a frase de lá.'; showVault(); return; }
+      msg.textContent = 'Não foi possível criar o cofre: ' + err.message;
+    }
+  });
+
+  $('vaultUnlock').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('vaultUnlockMsg');
+    msg.textContent = 'Abrindo…';
+    try {
+      const salt = remoteVault.data.salt;
+      const key = await window.E2E.vaultKey($('vaultPhrase').value, salt);
+      try { await window.E2E.vaultOpen(key, remoteVault.data); } catch { msg.textContent = 'Frase incorreta.'; return; }
+      $('vaultPhrase').value = '';
+      msg.textContent = '';
+      await openVault(key, salt);
+    } catch (err) {
+      msg.textContent = 'Não foi possível abrir o cofre: ' + err.message;
+    }
+  });
+
+  $('vaultForgot').addEventListener('click', () => {
+    if (!confirm('Sem a frase, o conteúdo do cofre não pode ser recuperado. Criar um cofre novo e vazio? Os links e resultados guardados no cofre antigo serão perdidos em todos os aparelhos.')) return;
+    $('vaultUnlock').classList.add('hidden');
+    $('vaultCreate').classList.remove('hidden');
+    $('vaultNew1').focus();
+  });
   // Outra aba do painel alterou a lista: recarrega para não sobrescrever.
   window.addEventListener('storage', (e) => {
     if (e.key !== STORE) return;
@@ -50,7 +254,7 @@
     if (r.status === 401 && !path.endsWith('/login')) { showLogin(); throw new Error('unauthorized'); }
     let data = null;
     try { data = await r.json(); } catch {}
-    if (!r.ok) throw Object.assign(new Error((data && data.error) || 'Erro'), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error((data && data.error) || 'Erro'), { status: r.status, data });
     return data;
   }
 
@@ -76,13 +280,19 @@
   // ------------------------------------------------------------ login
   function showLogin() {
     stopPolling();
+    vault = null;
     $('mainView').hidden = true;
+    $('vaultView').hidden = true;
     $('loginView').hidden = false;
     $('logoutBtn').classList.add('hidden');
-    $('password').focus();
+    $('userEmail').classList.add('hidden');
+    $('googleLogin').classList.toggle('hidden', mode !== 'google');
+    $('loginForm').classList.toggle('hidden', mode === 'google');
+    if (mode !== 'google') $('password').focus();
   }
   function showMain() {
     $('loginView').hidden = true;
+    $('vaultView').hidden = true;
     $('mainView').hidden = false;
     $('logoutBtn').classList.toggle('hidden', openAccess);
     renderPicker();
@@ -105,6 +315,22 @@
   });
 
   $('logoutBtn').addEventListener('click', async () => {
+    if (mode === 'google') {
+      if (!confirm('Sair deste aparelho? Seus links e resultados continuam no cofre; para vê-los de novo aqui, entre com o Google e digite a frase do cofre.')) return;
+      clearTimeout(syncTimer);
+      if (vault) { try { await syncNow(); } catch {} }
+      try {
+        localStorage.removeItem(STORE);
+        localStorage.removeItem(delSlot());
+        if (user) localStorage.removeItem(vaultSlot());
+      } catch {}
+      vault = null;
+      apps = [];
+      openId = null;
+      $('resultView').replaceChildren();
+      try { await api('/api/logout', { method: 'POST' }); } catch {}
+      return showLogin();
+    }
     if (apps.length && !confirm('Sair apaga todos os links e resultados guardados neste navegador. Continuar?')) return;
     try { await api('/api/logout', { method: 'POST' }); } catch {}
     await clearAll(true);
@@ -316,7 +542,7 @@
         el('button', { class: 'btn primary', type: 'button', onclick: () => copy(link, 'Link copiado!') }, 'Copiar link'),
         el('a', { class: 'btn', href: whatsappHref(a), target: '_blank', rel: 'noopener noreferrer' }, 'Enviar por WhatsApp')
       ),
-      el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${fmtDuration(a.expiresAt - a.createdAt)} e pode ser respondido uma única vez. O paciente pode responder quando quiser nesse prazo; os resultados aparecem aqui quando você abrir o painel neste navegador, mesmo que o tenha fechado.` })
+      el('p', { class: 'small muted', style: 'margin-top:8px', text: `O link vale por ${fmtDuration(a.expiresAt - a.createdAt)} e pode ser respondido uma única vez. O paciente pode responder quando quiser nesse prazo; ${mode === 'google' ? 'os resultados aparecem no seu painel, em qualquer aparelho em que você entrar.' : 'os resultados aparecem aqui quando você abrir o painel neste navegador, mesmo que o tenha fechado.'}` })
     );
   }
 
@@ -354,14 +580,16 @@
     if (a && a.result && !confirm('Apagar estes resultados? Esta ação não pode ser desfeita.')) return;
     if (!a || a.kind !== 'clin') { try { await api('/api/doctor/links/' + id, { method: 'DELETE' }); } catch {} }
     apps = apps.filter((x) => x.id !== id);
+    markRemoved([id]);
     if (openId === id) { openId = null; $('resultView').replaceChildren(); }
     persist();
     renderList();
   }
 
   async function clearAll(silent) {
-    if (!silent && !confirm('Apagar todas as aplicações e resultados guardados neste navegador?')) return;
+    if (!silent && !confirm(mode === 'google' ? 'Apagar todas as aplicações e resultados do seu cofre (em todos os aparelhos)?' : 'Apagar todas as aplicações e resultados guardados neste navegador?')) return;
     await Promise.all(apps.filter((a) => a.kind !== 'clin').map((a) => api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {})));
+    markRemoved(apps.map((a) => a.id));
     apps = [];
     openId = null;
     $('resultView').replaceChildren();
@@ -383,7 +611,9 @@
 
   let polling = false;
   async function poll() {
-    apps = load(); // a fonte de verdade é o armazenamento (pode ter mudado em outra aba)
+    if (vault) { try { await pullVault(); } catch {} } // traz o que outro aparelho mudou
+    if (mode === 'google' && !vault) return;
+    if (!syncing) apps = load(); // a fonte de verdade é o armazenamento (pode ter mudado em outra aba)
     const pending = apps.filter((a) => !a.result && a.status === 'pending');
     if (!pending.length || polling) return;
     polling = true;
@@ -407,8 +637,10 @@
       a.result = data;
       a.status = 'received';
       a.unseen = true;
-      // Resultado já está neste navegador: apaga a cópia cifrada do servidor.
-      api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {});
+      // Resultado já está neste navegador: apaga a cópia cifrada do servidor
+      // (no modo Google, só depois de guardado no cofre, para os outros aparelhos o receberem).
+      if (vault) a.purge = true;
+      else api('/api/doctor/links/' + a.id, { method: 'DELETE' }).catch(() => {});
       toast(`Respostas recebidas${a.label ? ' — ' + a.label : ''}`);
     } catch (err) {
       if (err.message === 'unauthorized') return;
@@ -639,10 +871,37 @@
     try {
       const me = await api('/api/me');
       openAccess = !!me.open;
+      mode = me.mode || (me.open ? 'open' : 'password');
       $('persistWarn').classList.toggle('hidden', !!me.persistent);
-      me.authed ? showMain() : showLogin();
-    } catch {
-      showLogin();
+      const erro = new URLSearchParams(location.search).get('erro');
+      if (erro) {
+        $('googleMsg').textContent = erro === 'nao_autorizado'
+          ? 'Este e-mail não tem acesso ao painel. Peça ao administrador para incluí-lo.'
+          : 'Não foi possível entrar com o Google. Tente de novo.';
+        history.replaceState(null, '', location.pathname);
+      }
+      if (mode === 'google') {
+        $('vaultNotice').classList.remove('hidden');
+        $('localNotice').classList.add('hidden');
+      }
+      if (!me.authed) return showLogin();
+      if (mode !== 'google') { apps = load(); return showMain(); }
+      user = me.user;
+      $('userEmail').textContent = user.email;
+      $('userEmail').classList.remove('hidden');
+      STORE = 'aplicacoes:' + user.id;
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(vaultSlot()) || 'null'); } catch {}
+      if (saved && saved.key && saved.salt) {
+        remoteVault = await api('/api/doctor/vault');
+        if (remoteVault.data && remoteVault.data.salt === saved.salt) {
+          try { await window.E2E.vaultOpen(saved.key, remoteVault.data); return await openVault(saved.key, saved.salt); } catch {}
+        }
+        try { localStorage.removeItem(vaultSlot()); } catch {}
+      }
+      await showVault();
+    } catch (err) {
+      if (err.message !== 'unauthorized') showLogin();
     }
   })();
 })();

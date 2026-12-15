@@ -389,6 +389,7 @@ console.log('✓ pontuação');
         if (req.url !== '/pipeline' || req.headers.authorization !== 'Bearer tok') { res.writeHead(401); return res.end(); }
         const out = JSON.parse(body).map(([cmd, ...a]) => {
           if (cmd === 'SET') { db.set(a[0], a[1]); return { result: 'OK' }; }
+          if (cmd === 'GET') return { result: db.has(a[0]) ? db.get(a[0]) : null };
           if (cmd === 'DEL') { return { result: db.delete(a[0]) ? 1 : 0 }; }
           if (cmd === 'MGET') return { result: a.map((k) => (db.has(k) ? db.get(k) : null)) };
           if (cmd === 'SCAN') { const pre = a[2].replace(/\*$/, ''); return { result: ['0', [...db.keys()].filter((k) => k.startsWith(pre))] }; }
@@ -437,6 +438,146 @@ console.log('✓ pontuação');
       console.log('✓ persistência (reinício do servidor)');
     } finally {
       await stop(srv);
+    }
+
+    // login com Google (simulado) + lista de e-mails + cofre sincronizado entre dois aparelhos
+    let googleEmail = 'a@x.com';
+    const g = http.createServer((req, res) => {
+      const u = new URL(req.url, 'http://x');
+      if (u.pathname === '/auth') {
+        assert.strictEqual(u.searchParams.get('client_id'), 'cid');
+        assert.strictEqual(u.searchParams.get('scope'), 'openid email profile');
+        const back = new URL(u.searchParams.get('redirect_uri'));
+        back.searchParams.set('code', 'code-' + googleEmail);
+        back.searchParams.set('state', u.searchParams.get('state'));
+        res.writeHead(302, { Location: back.toString() });
+        return res.end();
+      }
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const f = new URLSearchParams(body);
+        if (f.get('client_secret') !== 'sec' || !f.get('code').startsWith('code-')) { res.writeHead(400); return res.end('{}'); }
+        const email = f.get('code').slice(5);
+        const claims = { iss: 'https://accounts.google.com', aud: 'cid', sub: 'sub-' + email, email, email_verified: true, name: 'Dr ' + email, exp: Math.floor(Date.now() / 1000) + 3600 };
+        const idt = ['e30', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'sig'].join('.');
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ id_token: idt }));
+      });
+    });
+    await new Promise((r) => g.listen(0, r));
+    const gp = g.address().port;
+    const genv = { ...penv, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_AUTH_URL: `http://localhost:${gp}/auth`, GOOGLE_TOKEN_URL: `http://localhost:${gp}/token`, ALLOWED_EMAILS: 'A@x.com, b@x.com' };
+    delete genv.DOCTOR_PASSWORD;
+    Object.assign(penv, genv);
+    srv = await start();
+    const br = await chromium.launch();
+    try {
+      const errs = [];
+      const device = async () => {
+        const ctx = await br.newContext({ viewport: { width: 1100, height: 900 } });
+        const pg = await ctx.newPage();
+        pg.on('pageerror', (e) => errs.push(e.message));
+        pg.on('dialog', (d) => d.accept());
+        return pg;
+      };
+      const me0 = await (await fetch(pb + '/api/me')).json();
+      assert.strictEqual(me0.mode, 'google');
+      assert.strictEqual((await fetch(pb + '/api/login', { method: 'POST', body: '{"password":"x"}', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'escalas' } })).status, 400, 'senha desativada no modo Google');
+
+      // aparelho 1: entra, cria o cofre e gera um link
+      const d1 = await device();
+      await d1.goto(pb + '/');
+      await d1.waitForSelector('#googleLogin:not(.hidden)');
+      assert.ok(!(await d1.isVisible('#loginForm')), 'sem campo de senha');
+      await d1.click('text=Entrar com Google');
+      await d1.waitForSelector('#vaultCreate:not(.hidden)');
+      await d1.screenshot({ path: path.join(shots, 'medico-cofre-criar.png') });
+      assert.strictEqual(await d1.textContent('#userEmail'), 'a@x.com');
+      await d1.fill('#vaultNew1', 'cavalo azul pipoca');
+      await d1.fill('#vaultNew2', 'cavalo azul pipocx');
+      await d1.click('#vaultCreate button[type=submit]');
+      await d1.waitForSelector('#vaultCreateMsg:has-text("não são iguais")');
+      await d1.fill('#vaultNew2', 'cavalo azul pipoca');
+      await d1.click('#vaultCreate button[type=submit]');
+      await d1.waitForSelector('#mainView:not([hidden])');
+      assert.ok(await d1.isVisible('#vaultNotice'));
+      const vkey = [...db.keys()].find((k) => k.startsWith('escalas:vault:'));
+      assert.ok(vkey, 'cofre gravado no Redis');
+      assert.ok(!db.get(vkey).includes('cavalo'), 'frase não vai ao servidor');
+      await d1.click('#goSelf');
+      await d1.fill('#label', 'Paciente Cofre');
+      await d1.check('#picker input[value="phq9"]');
+      await d1.click('#createBtn');
+      const link = await d1.textContent('.linkbox code');
+      // o cofre recebe o link (cifrado: nem o nome do paciente aparece no servidor)
+      for (let i = 0; i < 50 && JSON.parse(db.get(vkey)).version < 2; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.ok(JSON.parse(db.get(vkey)).version >= 2, 'cofre atualizado após criar o link');
+      assert.ok(!db.get(vkey).includes('Paciente Cofre'));
+
+      // paciente responde
+      const pat = await (await br.newContext()).newPage();
+      await pat.goto(link);
+      await pat.click('text=Começar');
+      const phqItems = [];
+      E.forEachItem(E.SCALES.phq9, (item, k) => phqItems.push([item, k]));
+      for (const [item, k] of phqItems) await pat.check(`input[name="phq9_${k}"][value="${E.optionsFor(E.SCALES.phq9, item)[1].v}"]`, { force: true });
+      await pat.click('#nextBtn');
+      await pat.waitForSelector('h1:has-text("Respostas enviadas")');
+
+      // aparelho 2 (outro computador): mesma conta, frase errada e depois a certa
+      const d2 = await device();
+      await d2.goto(pb + '/');
+      await d2.click('text=Entrar com Google');
+      await d2.waitForSelector('#vaultUnlock:not(.hidden)');
+      await d2.fill('#vaultPhrase', 'frase errada qualquer');
+      await d2.click('#vaultUnlock button[type=submit]');
+      await d2.waitForSelector('#vaultUnlockMsg:has-text("Frase incorreta")');
+      await d2.fill('#vaultPhrase', 'cavalo azul pipoca');
+      await d2.click('#vaultUnlock button[type=submit]');
+      await d2.waitForSelector('#mainView:not([hidden])');
+      await d2.waitForSelector('text=Paciente Cofre');
+      await d2.waitForSelector('button:has-text("Ver resultados")', { timeout: 15000 });
+      await d2.click('button:has-text("Ver resultados")');
+      await d2.waitForSelector('#resultView :text("PHQ-9")');
+      // resultado guardado no cofre → cópia do servidor apagada; o aparelho 1 também recebe
+      await d1.waitForSelector('button:has-text("Ver resultados")', { timeout: 15000 });
+      for (let i = 0; i < 50 && [...db.keys()].some((k) => k.startsWith('escalas:link:')); i++) await new Promise((r) => setTimeout(r, 100));
+      assert.ok(![...db.keys()].some((k) => k.startsWith('escalas:link:')), 'cópia cifrada apagada do servidor');
+      await d2.screenshot({ path: path.join(shots, 'medico-cofre.png') });
+
+      // aparelho 1 reabre o painel: não pede a frase de novo
+      await d1.reload();
+      await d1.waitForSelector('#mainView:not([hidden])');
+      // apagar no aparelho 2 some no aparelho 1
+      await d2.click('.app-item button:has-text("Apagar")');
+      await d1.waitForSelector('text=Nenhuma aplicação ainda.', { timeout: 15000 });
+
+      // outro médico autorizado: cofre próprio e vazio
+      googleEmail = 'b@x.com';
+      const d3 = await device();
+      await d3.goto(pb + '/');
+      await d3.click('text=Entrar com Google');
+      await d3.waitForSelector('#vaultCreate:not(.hidden)');
+      // e-mail fora da lista
+      googleEmail = 'intruso@x.com';
+      const d4 = await device();
+      await d4.goto(pb + '/');
+      await d4.click('text=Entrar com Google');
+      await d4.waitForSelector('#googleMsg:has-text("não tem acesso")');
+      assert.ok(await d4.isVisible('#loginView'));
+      assert.strictEqual((await fetch(pb + '/api/doctor/vault', { headers: { 'X-Requested-With': 'escalas' } })).status, 401);
+
+      // sair no aparelho 1: esquece a chave do cofre neste aparelho
+      await d1.click('#logoutBtn');
+      await d1.waitForSelector('#loginView:not([hidden])');
+      assert.strictEqual(await d1.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('cofre:')).length), 0);
+      assert.deepStrictEqual(errs, []);
+      console.log('✓ login com Google, lista de e-mails e cofre entre aparelhos');
+    } finally {
+      await br.close();
+      await stop(srv);
+      g.close();
       fake.close();
     }
   }

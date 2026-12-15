@@ -24,20 +24,37 @@ const MAX_LINKS = 2000;
 const MAX_BODY = 512 * 1024;
 const VALID_SCALES = new Set(['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat']);
 
-// Sem DOCTOR_PASSWORD definida, o painel do médico fica aberto (sem tela de senha).
-// Os resultados continuam visíveis só na aba que gerou o link (criptografia ponta a ponta).
-const PASSWORD = process.env.DOCTOR_PASSWORD || '';
-const OPEN_ACCESS = !PASSWORD;
-if (OPEN_ACCESS) console.warn('[AVISO] DOCTOR_PASSWORD não definida: painel do médico aberto, sem senha.');
+// Acesso ao painel do médico, em ordem de prioridade:
+//  1. Login com Google (GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET): uma conta por médico, só para os
+//     e-mails listados em ALLOWED_EMAILS, com cofre cifrado sincronizado entre aparelhos.
+//  2. Senha única (DOCTOR_PASSWORD).
+//  3. Sem nada definido: painel aberto, sem senha.
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+const GOOGLE = !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+// Endereços do Google (substituíveis só nos testes automatizados).
+const GOOGLE_AUTH_URL = process.env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+const GOOGLE_TOKEN_URL = process.env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token';
+const ALLOWED_EMAILS = new Set((process.env.ALLOWED_EMAILS || '').toLowerCase().split(/[\s,;]+/).filter(Boolean));
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
+const PASSWORD = GOOGLE ? '' : process.env.DOCTOR_PASSWORD || '';
+const OPEN_ACCESS = !GOOGLE && !PASSWORD;
+const AUTH_MODE = GOOGLE ? 'google' : PASSWORD ? 'password' : 'open';
+if (OPEN_ACCESS) console.warn('[AVISO] Sem login com Google nem DOCTOR_PASSWORD: painel do médico aberto, sem senha.');
+if (GOOGLE && !ALLOWED_EMAILS.size) console.warn('[AVISO] ALLOWED_EMAILS vazia: ninguém consegue entrar no painel.');
+const MAX_VAULT = 2 * 1024 * 1024;
 
-/** id -> { scales, from, createdAt, expiresAt, payload: {iv, ct} | null, submittedAt } */
+/** id -> { scales, from, owner, createdAt, expiresAt, payload: {iv, ct} | null, submittedAt } */
 const links = new Map();
+/** chave do usuário -> { data, version } (cofre cifrado no navegador; o servidor não lê) */
+const vaults = new Map();
 
 // ---------- Armazenamento persistente opcional (Upstash Redis, API REST) ----------
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
 const REDIS_TOKEN = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
 const PERSIST = !!(REDIS_URL && REDIS_TOKEN);
 const KEY_PREFIX = 'escalas:link:';
+const VAULT_PREFIX = 'escalas:vault:';
 
 async function redis(commands) {
   const r = await fetch(REDIS_URL + '/pipeline', {
@@ -95,6 +112,22 @@ async function loadLinks() {
   console.log(`[persistência] ${links.size} link(s) carregado(s) do Redis.`);
 }
 
+async function loadVault(uid) {
+  if (vaults.has(uid)) return vaults.get(uid);
+  let v = null;
+  if (PERSIST) {
+    const [raw] = await redis([['GET', VAULT_PREFIX + uid]]);
+    if (raw) { try { v = JSON.parse(raw); } catch {} }
+  }
+  if (v) vaults.set(uid, v);
+  return v;
+}
+
+async function saveVault(uid, v) {
+  vaults.set(uid, v);
+  if (PERSIST) await redis([['SET', VAULT_PREFIX + uid, JSON.stringify(v)]]);
+}
+
 /** Resolve quando os links gravados foram carregados (ou de imediato, sem Redis). */
 let ready = Promise.resolve();
 if (PERSIST) {
@@ -113,18 +146,35 @@ if (PERSIST) {
   console.warn('[AVISO] Sem UPSTASH_REDIS_REST_URL/TOKEN: links ficam só na memória e somem se o servidor reiniciar ou dormir.');
 }
 
-// ---------- Login sem estado (cookie assinado): sobrevive a reinícios do servidor ----------
-const LOGIN_SECRET = crypto.createHash('sha256').update('escalas-login\0' + PASSWORD).digest();
-function signLogin(exp) {
-  const e = String(exp);
-  return e + '.' + crypto.createHmac('sha256', LOGIN_SECRET).update(e).digest('base64url');
+// ---------- Sessão sem estado (cookie assinado): sobrevive a reinícios do servidor ----------
+const SESSION_SECRET = crypto.createHash('sha256')
+  .update('escalas-sessao\0' + (process.env.SESSION_SECRET || '') + '\0' + PASSWORD + '\0' + GOOGLE_CLIENT_SECRET)
+  .digest();
+function sign(data) {
+  return crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
 }
-function validLogin(token) {
-  const i = String(token || '').indexOf('.');
-  if (i < 1) return false;
-  const exp = Number(token.slice(0, i));
-  if (!Number.isFinite(exp) || exp < Date.now()) return false;
-  return safeEqual(token, signLogin(exp));
+/** Cria o valor do cookie para { uid, email, name } válido por LOGIN_TTL_HOURS. */
+function makeSession(user) {
+  const body = Buffer.from(JSON.stringify({ ...user, exp: Date.now() + LOGIN_TTL_HOURS * 3600e3 })).toString('base64url');
+  return body + '.' + sign(body);
+}
+function readSession(token) {
+  const i = String(token || '').lastIndexOf('.');
+  if (i < 1) return null;
+  const body = token.slice(0, i);
+  if (!safeEqual(token.slice(i + 1), sign(body))) return null;
+  try {
+    const s = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    if (!s || !(s.exp > Date.now()) || typeof s.uid !== 'string') return null;
+    // Um e-mail retirado de ALLOWED_EMAILS perde o acesso imediatamente.
+    if (GOOGLE && !ALLOWED_EMAILS.has(String(s.email).toLowerCase())) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+function sessionCookie(req, value, maxAgeSec) {
+  return `sid=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${isHttps(req) ? '; Secure' : ''}`;
 }
 /** ip -> { count, until } */
 const failedLogins = new Map();
@@ -162,13 +212,13 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
-function readBody(req) {
+function readBody(req, max = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > max) {
         reject(Object.assign(new Error('too large'), { status: 413 }));
         req.destroy();
         return;
@@ -200,10 +250,16 @@ function isHttps(req) {
   return req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
 }
 
-function isAuthed(req) {
-  if (OPEN_ACCESS) return true;
-  return validLogin(parseCookies(req).sid);
+const LOCAL_USER = { uid: 'local', email: '', name: '' };
+/** Usuário do painel, ou null se não estiver logado. */
+function currentUser(req) {
+  if (OPEN_ACCESS) return LOCAL_USER;
+  const s = readSession(parseCookies(req).sid);
+  if (!s) return null;
+  if (!GOOGLE && s.uid !== 'local') return null;
+  return s;
 }
+const isAuthed = (req) => !!currentUser(req);
 
 function clientIp(req) {
   return (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '?';
@@ -251,6 +307,7 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
     }
     if (OPEN_ACCESS) return sendJson(res, 200, { ok: true });
+    if (GOOGLE) return sendJson(res, 400, { error: 'Use o botão Entrar com Google.' });
     const body = await readBody(req);
     if (!safeEqual(body.password || '', PASSWORD)) {
       const count = (f ? f.count : 0) + 1;
@@ -259,19 +316,23 @@ async function handleApi(req, res, pathname) {
       return sendJson(res, 401, { error: 'Senha incorreta.' });
     }
     failedLogins.delete(ip);
-    const token = signLogin(Date.now() + LOGIN_TTL_HOURS * 3600e3);
-    res.setHeader(
-      'Set-Cookie',
-      `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${LOGIN_TTL_HOURS * 3600}${isHttps(req) ? '; Secure' : ''}`
-    );
+    res.setHeader('Set-Cookie', sessionCookie(req, makeSession(LOCAL_USER), LOGIN_TTL_HOURS * 3600));
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/logout' && method === 'POST') {
-    res.setHeader('Set-Cookie', 'sid=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+    res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/me' && method === 'GET') {
-    return sendJson(res, 200, { authed: isAuthed(req), open: OPEN_ACCESS, linkTtlHours: LINK_TTL_HOURS, persistent: PERSIST });
+    const u = currentUser(req);
+    return sendJson(res, 200, {
+      authed: !!u,
+      open: OPEN_ACCESS,
+      mode: AUTH_MODE,
+      user: u && GOOGLE ? { email: u.email, name: u.name, id: u.uid } : null,
+      linkTtlHours: LINK_TTL_HOURS,
+      persistent: PERSIST,
+    });
   }
 
   // Antes de responder sobre links, espera os links gravados terem sido carregados.
@@ -301,7 +362,13 @@ async function handleApi(req, res, pathname) {
 
   // ---------- Rotas do médico ----------
   if (!pathname.startsWith('/api/doctor/')) return sendJson(res, 404, { error: 'not_found' });
-  if (!isAuthed(req)) return sendJson(res, 401, { error: 'unauthorized' });
+  const user = currentUser(req);
+  if (!user) return sendJson(res, 401, { error: 'unauthorized' });
+  // Cada médico só enxerga os próprios links.
+  const ownLink = (id) => {
+    const l = typeof id === 'string' ? links.get(id) : null;
+    return l && (!l.owner || l.owner === user.uid) ? l : null;
+  };
   // Defesa extra contra CSRF: exige cabeçalho próprio (navegadores não o enviam em formulários de outros sites).
   if (method !== 'GET' && req.headers['x-requested-with'] !== 'escalas') {
     return sendJson(res, 403, { error: 'forbidden' });
@@ -322,7 +389,7 @@ async function handleApi(req, res, pathname) {
     const now = Date.now();
     // Nome do médico/clínica exibido ao paciente (opcional, não é dado do paciente).
     const from = typeof body.from === 'string' ? body.from.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80) : '';
-    const link = { scales, from, createdAt: now, expiresAt: now + LINK_TTL_HOURS * 3600e3, payload: null, submittedAt: null };
+    const link = { scales, from, owner: user.uid, createdAt: now, expiresAt: now + LINK_TTL_HOURS * 3600e3, payload: null, submittedAt: null };
     links.set(id, link);
     await storeLink(id, link);
     return sendJson(res, 200, { id, expiresAt: now + LINK_TTL_HOURS * 3600e3 });
@@ -333,39 +400,133 @@ async function handleApi(req, res, pathname) {
     const ids = Array.isArray(body.ids) ? body.ids.slice(0, 500) : [];
     const out = {};
     for (const id of ids) {
-      const l = typeof id === 'string' ? links.get(id) : null;
+      const l = ownLink(id);
       out[id] = !l || l.expiresAt < Date.now() ? 'missing' : l.submittedAt ? 'submitted' : 'pending';
     }
     return sendJson(res, 200, out);
   }
 
   if ((m = pathname.match(/^\/api\/doctor\/links\/([A-Za-z0-9_-]{10,64})$/))) {
-    const link = links.get(m[1]);
+    const link = ownLink(m[1]);
     if (method === 'GET') {
       if (!link || !link.payload) return sendJson(res, 404, { error: 'not_found' });
       return sendJson(res, 200, link.payload);
     }
     if (method === 'DELETE') {
+      if (!link) return sendJson(res, 200, { ok: true });
       links.delete(m[1]);
       await dropLink(m[1]);
       return sendJson(res, 200, { ok: true });
     }
   }
 
+  // ---------- Cofre do médico (conteúdo cifrado no navegador com a frase do cofre) ----------
+  if (pathname === '/api/doctor/vault' || pathname === '/api/doctor/vault/version') {
+    if (!GOOGLE) return sendJson(res, 404, { error: 'not_found' });
+    const uid = crypto.createHash('sha256').update('cofre\0' + user.uid).digest('base64url');
+    const v = await loadVault(uid);
+    if (method === 'GET' && pathname.endsWith('/version')) return sendJson(res, 200, { version: v ? v.version : 0 });
+    if (method === 'GET') return sendJson(res, 200, v || { data: null, version: 0 });
+    if (method === 'PUT') {
+      const body = await readBody(req, MAX_VAULT);
+      const d = body.data;
+      const okData = d && typeof d === 'object' && Object.keys(d).every((k) => ['v', 'salt', 'z', 'iv', 'ct'].includes(k)) &&
+        isB64url(d.salt, 64) && isB64url(d.iv, 64) && isB64url(d.ct, MAX_VAULT);
+      if (!okData) return sendJson(res, 400, { error: 'invalid_vault' });
+      const current = v ? v.version : 0;
+      // Controle de versão: se outro aparelho salvou antes, devolve o atual para o navegador mesclar.
+      if (body.base !== current) return sendJson(res, 409, v || { data: null, version: 0 });
+      const next = { data: { v: 1, salt: d.salt, z: d.z ? 1 : 0, iv: d.iv, ct: d.ct }, version: current + 1 };
+      await saveVault(uid, next);
+      return sendJson(res, 200, { version: next.version });
+    }
+  }
+
   return sendJson(res, 404, { error: 'not_found' });
+}
+
+// ---------- Login com Google (OpenID Connect, fluxo de código) ----------
+function baseUrl(req) {
+  if (PUBLIC_URL) return PUBLIC_URL;
+  return `${isHttps(req) ? 'https' : 'http'}://${req.headers.host}`;
+}
+function redirect(res, location, cookies) {
+  const h = { Location: location, 'Cache-Control': 'no-store' };
+  if (cookies) h['Set-Cookie'] = cookies;
+  res.writeHead(302, h);
+  res.end();
+}
+
+async function handleAuth(req, res, pathname, url) {
+  if (!GOOGLE) return redirect(res, '/');
+  const stateCookie = (v, age) => `oauth_state=${v}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=${age}${isHttps(req) ? '; Secure' : ''}`;
+  if (pathname === '/auth/google') {
+    const state = newId(24);
+    const q = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: baseUrl(req) + '/auth/callback',
+      response_type: 'code',
+      scope: 'openid email profile',
+      state,
+      prompt: 'select_account',
+    });
+    return redirect(res, GOOGLE_AUTH_URL + '?' + q, [stateCookie(state, 600)]);
+  }
+  if (pathname === '/auth/callback') {
+    const fail = (code) => redirect(res, '/?erro=' + code, [stateCookie('', 0)]);
+    const state = url.searchParams.get('state') || '';
+    const code = url.searchParams.get('code') || '';
+    const expected = parseCookies(req).oauth_state || '';
+    if (!code || !state || !expected || !safeEqual(state, expected)) return fail('login');
+    let claims;
+    try {
+      const r = await fetch(GOOGLE_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
+          redirect_uri: baseUrl(req) + '/auth/callback',
+          grant_type: 'authorization_code',
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const tok = await r.json();
+      if (!r.ok || typeof tok.id_token !== 'string') throw new Error('token ' + r.status);
+      // O id_token veio direto do Google por HTTPS (troca autenticada com o segredo do cliente),
+      // por isso basta conferir os campos, sem validar a assinatura (documentação do Google, OpenID Connect).
+      claims = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString('utf8'));
+    } catch (err) {
+      console.error('[login Google] falha:', err.message);
+      return fail('login');
+    }
+    const okIss = claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+    if (!okIss || claims.aud !== GOOGLE_CLIENT_ID || !(claims.exp * 1000 > Date.now()) || !claims.sub) return fail('login');
+    const email = String(claims.email || '').toLowerCase();
+    if (!email || claims.email_verified === false || claims.email_verified === 'false') return fail('login');
+    if (!ALLOWED_EMAILS.has(email)) return fail('nao_autorizado');
+    const session = makeSession({ uid: 'g:' + claims.sub, email, name: String(claims.name || '').slice(0, 80) });
+    return redirect(res, '/', [sessionCookie(req, session, LOGIN_TTL_HOURS * 3600), stateCookie('', 0)]);
+  }
+  res.writeHead(404);
+  return res.end();
 }
 
 const server = http.createServer(async (req, res) => {
   securityHeaders(res);
   let pathname;
+  let url;
   try {
-    pathname = new URL(req.url, 'http://x').pathname;
+    url = new URL(req.url, 'http://x');
+    pathname = url.pathname;
   } catch {
     res.writeHead(400);
     return res.end();
   }
   try {
     if (pathname.startsWith('/api/')) return await handleApi(req, res, pathname);
+    if (pathname.startsWith('/auth/') && req.method === 'GET') return await handleAuth(req, res, pathname, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405);
       return res.end();

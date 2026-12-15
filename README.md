@@ -28,10 +28,13 @@ Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e a
   (AES-GCM 256) antes de enviá-las. A chave fica apenas no link, depois do `#`, e os navegadores
   nunca enviam essa parte ao servidor. Por isso o servidor não consegue ler as respostas.
 - Quando o painel do médico recebe o resultado, a cópia cifrada é **apagada do servidor**.
-- Os links, as chaves e os resultados ficam **no navegador do médico** (`localStorage`), por até 30 dias.
-  Pode fechar o navegador: ao reabrir o painel no **mesmo computador e navegador**, tudo continua lá, e as
-  respostas que chegaram nesse meio-tempo aparecem. Não aparecem em outro aparelho. Use o painel em um
-  computador pessoal e copie para o prontuário o que precisar. O botão **Sair** apaga tudo deste navegador.
+- **Com login do Google (recomendado):** cada médico tem sua conta e seu **cofre cifrado**. Links, chaves e
+  resultados são cifrados no navegador com a **frase do cofre** (PBKDF2-SHA256, 310 mil iterações + AES-GCM 256)
+  e só esse conteúdo cifrado vai ao servidor, para aparecer em qualquer aparelho em que o médico entrar.
+  O servidor e o administrador não conseguem ler o cofre; sem a frase, ele não pode ser recuperado.
+  Cada aparelho pede a frase só na primeira vez. **Sair** esquece a chave neste aparelho (o cofre continua).
+- **Sem login do Google:** os links, as chaves e os resultados ficam **só no navegador do médico**
+  (`localStorage`), por até 30 dias, e não aparecem em outro aparelho. O botão **Sair** apaga tudo deste navegador.
 - O paciente pode parar e continuar depois: o progresso fica salvo no aparelho dele até o envio.
 - Cada link vale **uma única resposta** e expira em 7 dias (ajustável em `LINK_TTL_HOURS`).
 
@@ -108,11 +111,36 @@ algo como `escalas.seuconsultorio.com.br`.
 **Outros serviços:** há também um `Dockerfile`, que funciona em Railway, Fly.io ou em qualquer servidor
 com Docker. Use sempre **uma única instância** e **HTTPS**.
 
+### Login com Google, uma conta por médico (gratuito)
+
+1. Entre em <https://console.cloud.google.com> com sua conta Google e crie um projeto (ex.: "Escalas Psi").
+2. Menu **APIs e serviços → Tela de consentimento OAuth** (ou **Google Auth Platform → Branding**):
+   tipo de usuário **Externo**, nome do app "Escalas Psi", seu e-mail de suporte e de contato → salvar.
+   Em **Público-alvo**, clique em **Publicar app** (os escopos usados — nome e e-mail — não exigem verificação do Google).
+3. Menu **Credenciais → Criar credenciais → ID do cliente OAuth** (ou **Google Auth Platform → Clientes → Criar cliente**):
+   - Tipo: **Aplicativo da Web**
+   - Origens JavaScript autorizadas: `https://escalaspsi.onrender.com`
+   - URIs de redirecionamento autorizados: `https://escalaspsi.onrender.com/auth/callback`
+   - Criar → copie o **ID do cliente** e a **Chave secreta do cliente**.
+4. No Render, serviço → **Environment** → cadastre:
+   - `GOOGLE_CLIENT_ID` = ID do cliente
+   - `GOOGLE_CLIENT_SECRET` = chave secreta
+   - `ALLOWED_EMAILS` = e-mails que podem entrar, separados por vírgula
+     (ex.: `voce@gmail.com, colega@gmail.com`). Para dar ou tirar acesso, edite essa lista.
+   - Pode apagar `DOCTOR_PASSWORD` (com o Google ativo, a senha deixa de ser usada).
+5. **Save.** No primeiro acesso, cada médico cria a sua **frase do cofre**.
+
+O cofre precisa do Upstash (seção acima) para não se perder quando o servidor reinicia.
+
 ### Variáveis de ambiente
 
 | Variável          | Padrão | Descrição                                                      |
 |-------------------|--------|----------------------------------------------------------------|
-| `DOCTOR_PASSWORD` | —      | Senha do painel. Sem ela, o painel do médico abre direto, sem senha. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Ativam o login com Google (uma conta por médico, com cofre). |
+| `ALLOWED_EMAILS`  | —      | E-mails autorizados no login com Google, separados por vírgula. |
+| `PUBLIC_URL`      | —      | Opcional. Endereço do site (ex.: `https://escalaspsi.onrender.com`), se o redirecionamento do Google falhar. |
+| `SESSION_SECRET`  | —      | Opcional. Texto aleatório extra para assinar o cookie de sessão. |
+| `DOCTOR_PASSWORD` | —      | Senha única do painel (usada só sem login com Google). Sem nenhum dos dois, o painel abre direto. |
 | `PORT`            | 3000   | Porta HTTP.                                                    |
 | `LINK_TTL_HOURS`  | 168    | Validade dos links (7 dias), antes e depois de respondidos.    |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | — | Opcional. Guarda os links (só texto cifrado) num Redis Upstash, para sobreviverem a reinícios. |

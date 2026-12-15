@@ -50,5 +50,42 @@
     return JSON.parse(dec.decode(pt));
   }
 
-  root.E2E = { available, newKey, deriveId, encrypt, decrypt };
+  // ---------- Cofre do médico: dados cifrados com uma chave derivada da "frase do cofre" ----------
+  const VAULT_ITER = 310000;
+  // Deriva a chave (256 bits, PBKDF2-SHA256) a partir da frase e do sal do cofre. Devolve a chave em base64url,
+  // para o navegador lembrar dela sem guardar a frase.
+  async function vaultKey(phrase, saltB64) {
+    const base = await root.crypto.subtle.importKey('raw', enc.encode(String(phrase).normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+    const bits = await root.crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: fromB64url(saltB64), iterations: VAULT_ITER },
+      base,
+      256
+    );
+    return toB64url(bits);
+  }
+  function newSalt() {
+    return toB64url(root.crypto.getRandomValues(new Uint8Array(16)));
+  }
+  async function pipeBytes(bytes, stream) {
+    const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+  }
+  async function vaultSeal(keyB64, saltB64, obj) {
+    let bytes = enc.encode(JSON.stringify(obj));
+    const z = typeof root.CompressionStream === 'function';
+    if (z) bytes = await pipeBytes(bytes, new root.CompressionStream('gzip'));
+    const key = await importKey(keyB64);
+    const iv = root.crypto.getRandomValues(new Uint8Array(12));
+    const ct = await root.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+    return { v: 1, salt: saltB64, z: z ? 1 : 0, iv: toB64url(iv), ct: toB64url(ct) };
+  }
+  // Lança erro se a chave estiver errada (frase incorreta).
+  async function vaultOpen(keyB64, data) {
+    const key = await importKey(keyB64);
+    let bytes = new Uint8Array(await root.crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64url(data.iv) }, key, fromB64url(data.ct)));
+    if (data.z) bytes = await pipeBytes(bytes, new root.DecompressionStream('gzip'));
+    return JSON.parse(dec.decode(bytes));
+  }
+
+  root.E2E = { available, newKey, deriveId, encrypt, decrypt, vaultKey, newSalt, vaultSeal, vaultOpen };
 })(window);
