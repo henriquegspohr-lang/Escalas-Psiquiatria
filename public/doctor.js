@@ -280,6 +280,8 @@
   // ------------------------------------------------------------ login
   function showLogin() {
     stopPolling();
+    clearInterval(accessTimer);
+    $('accessAdmin').classList.add('hidden');
     vault = null;
     $('mainView').hidden = true;
     $('vaultView').hidden = true;
@@ -290,7 +292,41 @@
     $('loginForm').classList.toggle('hidden', mode === 'google');
     if (mode !== 'google') $('password').focus();
   }
+  // ------------------------------------------------------------ acesso de colegas (só administrador)
+  let accessTimer = null;
+  async function loadAccess() {
+    if (!(user && user.admin)) return;
+    try { renderAccess((await api('/api/doctor/access')).users); } catch {}
+  }
+  async function accessAction(email, action, msg) {
+    if (msg && !confirm(msg)) return;
+    try { renderAccess((await api('/api/doctor/access', { method: 'POST', body: { email, action } })).users); } catch (err) { toast('Não foi possível: ' + err.message); }
+  }
+  function renderAccess(users) {
+    const STATUS = { pending: 'Aguardando aprovação', approved: 'Com acesso', denied: 'Recusado' };
+    const ORDER_S = { pending: 0, approved: 1, denied: 2 };
+    const list = Object.entries(users || {}).sort((a, b) => ORDER_S[a[1].status] - ORDER_S[b[1].status] || b[1].at - a[1].at);
+    $('accessAdmin').classList.remove('hidden');
+    if (!list.length) {
+      $('accessList').replaceChildren(el('p', { class: 'small muted', text: 'Nenhum pedido ainda. Envie o endereço do site ao colega: ele entra com o Google e o pedido aparece aqui.' }));
+      return;
+    }
+    $('accessList').replaceChildren(...list.map(([email, u]) => el('div', { class: 'app-item access-item' },
+      el('div', null,
+        el('div', { class: 'title' }, u.name || email, ' ', el('span', { class: 'badge ' + ({ pending: 'l3', approved: 'received', denied: 'missing' }[u.status] || ''), text: STATUS[u.status] || u.status })),
+        el('div', { class: 'scales', text: `${email} · pedido em ${fmtTime(u.at)}` })
+      ),
+      el('div', { class: 'btn-row' },
+        u.status !== 'approved' ? el('button', { class: 'btn primary sm', type: 'button', onclick: () => accessAction(email, 'approve') }, 'Aprovar') : null,
+        u.status === 'pending' ? el('button', { class: 'btn sm', type: 'button', onclick: () => accessAction(email, 'deny', `Recusar o acesso de ${email}?`) }, 'Recusar') : null,
+        u.status === 'approved' ? el('button', { class: 'btn ghost sm danger', type: 'button', onclick: () => accessAction(email, 'deny', `Tirar o acesso de ${email}? O cofre dele continua guardado, mas ele não consegue mais entrar.`) }, 'Tirar acesso') : null,
+        u.status === 'denied' ? el('button', { class: 'btn ghost sm', type: 'button', onclick: () => accessAction(email, 'remove') }, 'Apagar da lista') : null
+      )
+    )));
+  }
+
   function showMain() {
+    if (user && user.admin) { loadAccess(); clearInterval(accessTimer); accessTimer = setInterval(loadAccess, 60000); }
     $('loginView').hidden = true;
     $('vaultView').hidden = true;
     $('mainView').hidden = false;
@@ -875,8 +911,10 @@
       $('persistWarn').classList.toggle('hidden', !!me.persistent);
       const erro = new URLSearchParams(location.search).get('erro');
       if (erro) {
-        $('googleMsg').textContent = erro === 'nao_autorizado'
-          ? 'Este e-mail não tem acesso ao painel. Peça ao administrador para incluí-lo.'
+        $('googleMsg').textContent = erro === 'pendente'
+          ? 'Pedido de acesso enviado. Você poderá entrar assim que o administrador aprovar a sua conta. Avise-o, se quiser agilizar.'
+          : erro === 'nao_autorizado'
+          ? 'Este e-mail não tem acesso ao painel. Fale com o administrador.'
           : 'Não foi possível entrar com o Google. Tente de novo.';
         history.replaceState(null, '', location.pathname);
       }

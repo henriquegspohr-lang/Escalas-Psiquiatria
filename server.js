@@ -43,6 +43,11 @@ const AUTH_MODE = GOOGLE ? 'google' : PASSWORD ? 'password' : 'open';
 if (OPEN_ACCESS) console.warn('[AVISO] Sem login com Google nem DOCTOR_PASSWORD: painel do médico aberto, sem senha.');
 if (GOOGLE && !ALLOWED_EMAILS.size) console.warn('[AVISO] ALLOWED_EMAILS vazia: ninguém consegue entrar no painel.');
 const MAX_VAULT = 2 * 1024 * 1024;
+// Pedidos de acesso: quem não está em ALLOWED_EMAILS entra com o Google, fica "pendente" e um administrador
+// (os e-mails de ALLOWED_EMAILS) aprova no próprio painel. email -> { name, status, at }
+const ACCESS_KEY = 'escalas:acessos';
+const MAX_ACCESS = 300;
+let access = {};
 
 /** id -> { scales, from, owner, createdAt, expiresAt, payload: {iv, ct} | null, submittedAt } */
 const links = new Map();
@@ -112,6 +117,19 @@ async function loadLinks() {
   console.log(`[persistência] ${links.size} link(s) carregado(s) do Redis.`);
 }
 
+async function loadAccess() {
+  const [raw] = await redis([['GET', ACCESS_KEY]]);
+  if (raw) { try { access = JSON.parse(raw) || {}; } catch {} }
+}
+async function saveAccess() {
+  if (PERSIST) await redis([['SET', ACCESS_KEY, JSON.stringify(access)]]);
+}
+const isAdminEmail = (email) => ALLOWED_EMAILS.has(String(email || '').toLowerCase());
+const hasAccess = (email) => {
+  const e = String(email || '').toLowerCase();
+  return ALLOWED_EMAILS.has(e) || (access[e] && access[e].status === 'approved');
+};
+
 async function loadVault(uid) {
   if (vaults.has(uid)) return vaults.get(uid);
   let v = null;
@@ -135,6 +153,7 @@ if (PERSIST) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         await loadLinks();
+        if (GOOGLE) await loadAccess();
         return;
       } catch (err) {
         console.error(`[persistência] falha ao carregar links (tentativa ${attempt}):`, err.message);
@@ -166,8 +185,8 @@ function readSession(token) {
   try {
     const s = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (!s || !(s.exp > Date.now()) || typeof s.uid !== 'string') return null;
-    // Um e-mail retirado de ALLOWED_EMAILS perde o acesso imediatamente.
-    if (GOOGLE && !ALLOWED_EMAILS.has(String(s.email).toLowerCase())) return null;
+    // Um e-mail retirado da lista (ou com acesso removido) perde o acesso imediatamente.
+    if (GOOGLE && !hasAccess(s.email)) return null;
     return s;
   } catch {
     return null;
@@ -324,12 +343,13 @@ async function handleApi(req, res, pathname) {
     return sendJson(res, 200, { ok: true });
   }
   if (pathname === '/api/me' && method === 'GET') {
+    if (GOOGLE) await ready; // a lista de acessos aprovados precisa estar carregada
     const u = currentUser(req);
     return sendJson(res, 200, {
       authed: !!u,
       open: OPEN_ACCESS,
       mode: AUTH_MODE,
-      user: u && GOOGLE ? { email: u.email, name: u.name, id: u.uid } : null,
+      user: u && GOOGLE ? { email: u.email, name: u.name, id: u.uid, admin: isAdminEmail(u.email) } : null,
       linkTtlHours: LINK_TTL_HOURS,
       persistent: PERSIST,
     });
@@ -420,6 +440,25 @@ async function handleApi(req, res, pathname) {
     }
   }
 
+  // ---------- Pedidos de acesso (só administradores) ----------
+  if (pathname === '/api/doctor/access') {
+    if (!GOOGLE || !isAdminEmail(user.email)) return sendJson(res, 403, { error: 'forbidden' });
+    if (method === 'GET') return sendJson(res, 200, { users: access });
+    if (method === 'POST') {
+      const body = await readBody(req);
+      const email = String(body.email || '').toLowerCase();
+      const entry = access[email];
+      if (!entry) return sendJson(res, 404, { error: 'not_found' });
+      if (body.action === 'approve') entry.status = 'approved';
+      else if (body.action === 'deny') entry.status = 'denied';
+      else if (body.action === 'remove') delete access[email];
+      else return sendJson(res, 400, { error: 'invalid_action' });
+      if (access[email]) access[email].decidedAt = Date.now();
+      await saveAccess();
+      return sendJson(res, 200, { users: access });
+    }
+  }
+
   // ---------- Cofre do médico (conteúdo cifrado no navegador com a frase do cofre) ----------
   if (pathname === '/api/doctor/vault' || pathname === '/api/doctor/vault/version') {
     if (!GOOGLE) return sendJson(res, 404, { error: 'not_found' });
@@ -505,7 +544,20 @@ async function handleAuth(req, res, pathname, url) {
     if (!okIss || claims.aud !== GOOGLE_CLIENT_ID || !(claims.exp * 1000 > Date.now()) || !claims.sub) return fail('login');
     const email = String(claims.email || '').toLowerCase();
     if (!email || claims.email_verified === false || claims.email_verified === 'false') return fail('login');
-    if (!ALLOWED_EMAILS.has(email)) return fail('nao_autorizado');
+    if (!hasAccess(email)) {
+      await ready;
+      const cur = access[email];
+      if (cur && cur.status === 'denied') return fail('nao_autorizado');
+      if (!cur) {
+        // Novo pedido de acesso (com limite, para ninguém encher o banco de pedidos).
+        const limit = Date.now() - 30 * 864e5;
+        for (const [e, v] of Object.entries(access)) if (v.status === 'pending' && v.at < limit) delete access[e];
+        if (Object.keys(access).length >= MAX_ACCESS) return fail('nao_autorizado');
+        access[email] = { name: String(claims.name || '').slice(0, 80), status: 'pending', at: Date.now() };
+        try { await saveAccess(); } catch (err) { console.error('[acessos] falha ao gravar:', err.message); }
+      }
+      return fail('pendente');
+    }
     const session = makeSession({ uid: 'g:' + claims.sub, email, name: String(claims.name || '').slice(0, 80) });
     return redirect(res, '/', [sessionCookie(req, session, LOGIN_TTL_HOURS * 3600), stateCookie('', 0)]);
   }

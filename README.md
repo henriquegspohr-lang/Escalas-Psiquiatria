@@ -125,8 +125,9 @@ com Docker. Use sempre **uma única instância** e **HTTPS**.
 4. No Render, serviço → **Environment** → cadastre:
    - `GOOGLE_CLIENT_ID` = ID do cliente
    - `GOOGLE_CLIENT_SECRET` = chave secreta
-   - `ALLOWED_EMAILS` = e-mails que podem entrar, separados por vírgula
-     (ex.: `voce@gmail.com, colega@gmail.com`). Para dar ou tirar acesso, edite essa lista.
+   - `ALLOWED_EMAILS` = e-mail(s) do(s) **administrador(es)**, separados por vírgula (ex.: `voce@gmail.com`).
+     Os colegas não precisam estar nessa lista: quando entram com o Google pela primeira vez, viram um
+     **pedido de acesso**, que o administrador aprova, recusa ou retira no próprio painel ("Acesso de colegas").
    - Pode apagar `DOCTOR_PASSWORD` (com o Google ativo, a senha deixa de ser usada).
 5. **Save.** No primeiro acesso, cada médico cria a sua **frase do cofre**.
 
@@ -137,7 +138,7 @@ O cofre precisa do Upstash (seção acima) para não se perder quando o servidor
 | Variável          | Padrão | Descrição                                                      |
 |-------------------|--------|----------------------------------------------------------------|
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | — | Ativam o login com Google (uma conta por médico, com cofre). |
-| `ALLOWED_EMAILS`  | —      | E-mails autorizados no login com Google, separados por vírgula. |
+| `ALLOWED_EMAILS`  | —      | E-mails dos administradores (sempre têm acesso e aprovam os pedidos dos colegas). |
 | `PUBLIC_URL`      | —      | Opcional. Endereço do site (ex.: `https://escalaspsi.onrender.com`), se o redirecionamento do Google falhar. |
 | `SESSION_SECRET`  | —      | Opcional. Texto aleatório extra para assinar o cookie de sessão. |
 | `DOCTOR_PASSWORD` | —      | Senha única do painel (usada só sem login com Google). Sem nenhum dos dois, o painel abre direto. |

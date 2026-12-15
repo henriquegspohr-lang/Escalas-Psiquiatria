@@ -23,7 +23,7 @@
       <p class="muted small">Área restrita ao médico.</p>
       <div class="hidden" id="googleLogin">
         <a class="btn primary google-btn" href="/auth/google">Entrar com Google</a>
-        <p class="small muted">Só e-mails autorizados pelo administrador têm acesso.</p>
+        <p class="small muted">No primeiro acesso, a sua conta precisa ser aprovada pelo administrador.</p>
       </div>
       <p class="small" id="googleMsg" role="alert"></p>
       <form id="loginForm">
@@ -117,6 +117,14 @@
       </div>
     </section>
     <section class="no-print" id="clinForm"></section>
+
+    <section class="no-print hidden" id="accessAdmin">
+      <div class="card">
+        <h2 class="m0">Acesso de colegas</h2>
+        <p class="small muted">Quem entra com o Google pela primeira vez aparece aqui. Aprove só quem você conhece. Cada um tem o próprio cofre: você não vê os pacientes deles, nem eles os seus.</p>
+        <div id="accessList"></div>
+      </div>
+    </section>
 
     <section class="no-print">
       <div class="btn-row list-head">

@@ -467,7 +467,7 @@ console.log('✓ pontuação');
     });
     await new Promise((r) => g.listen(0, r));
     const gp = g.address().port;
-    const genv = { ...penv, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_AUTH_URL: `http://localhost:${gp}/auth`, GOOGLE_TOKEN_URL: `http://localhost:${gp}/token`, ALLOWED_EMAILS: 'A@x.com, b@x.com' };
+    const genv = { ...penv, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'sec', GOOGLE_AUTH_URL: `http://localhost:${gp}/auth`, GOOGLE_TOKEN_URL: `http://localhost:${gp}/token`, ALLOWED_EMAILS: 'A@x.com' };
     delete genv.DOCTOR_PASSWORD;
     Object.assign(penv, genv);
     srv = await start();
@@ -553,20 +553,49 @@ console.log('✓ pontuação');
       await d2.click('.app-item button:has-text("Apagar")');
       await d1.waitForSelector('text=Nenhuma aplicação ainda.', { timeout: 15000 });
 
-      // outro médico autorizado: cofre próprio e vazio
+      // colega entra pela primeira vez: vira pedido de acesso, sem entrar
       googleEmail = 'b@x.com';
       const d3 = await device();
       await d3.goto(pb + '/');
       await d3.click('text=Entrar com Google');
-      await d3.waitForSelector('#vaultCreate:not(.hidden)');
-      // e-mail fora da lista
+      await d3.waitForSelector('#googleMsg:has-text("Pedido de acesso enviado")');
+      assert.ok(await d3.isVisible('#loginView'));
+      assert.ok(JSON.parse(db.get('escalas:acessos'))['b@x.com'].status === 'pending', 'pedido gravado');
+      // outro pedido, de alguém desconhecido
       googleEmail = 'intruso@x.com';
       const d4 = await device();
       await d4.goto(pb + '/');
       await d4.click('text=Entrar com Google');
+      await d4.waitForSelector('#googleMsg:has-text("Pedido de acesso enviado")');
+      // administrador (a@x.com) aprova o colega e recusa o desconhecido, no próprio painel
+      await d1.reload();
+      await d1.waitForSelector('#accessAdmin:not(.hidden) .access-item');
+      await d1.locator('.access-item', { hasText: 'b@x.com' }).locator('button:has-text("Aprovar")').click();
+      await d1.locator('.access-item', { hasText: 'intruso@x.com' }).locator('button:has-text("Recusar")').click();
+      await d1.waitForSelector('.access-item:has-text("intruso@x.com") :text("Recusado")');
+      await d1.screenshot({ path: path.join(shots, 'medico-acessos.png') });
+      // colega aprovado entra e tem cofre próprio e vazio; não é administrador
+      googleEmail = 'b@x.com';
+      await d3.click('text=Entrar com Google');
+      await d3.waitForSelector('#vaultCreate:not(.hidden)');
+      await d3.fill('#vaultNew1', 'frase do colega b');
+      await d3.fill('#vaultNew2', 'frase do colega b');
+      await d3.click('#vaultCreate button[type=submit]');
+      await d3.waitForSelector('#mainView:not([hidden])');
+      assert.ok(!(await d3.isVisible('#accessAdmin')), 'colega não vê a área de acessos');
+      assert.strictEqual(await d3.evaluate(async () => (await fetch('/api/doctor/access', { headers: { 'X-Requested-With': 'escalas' } })).status), 403);
+      // recusado não entra
+      googleEmail = 'intruso@x.com';
+      await d4.click('text=Entrar com Google');
       await d4.waitForSelector('#googleMsg:has-text("não tem acesso")');
-      assert.ok(await d4.isVisible('#loginView'));
       assert.strictEqual((await fetch(pb + '/api/doctor/vault', { headers: { 'X-Requested-With': 'escalas' } })).status, 401);
+      // aprovação sobrevive a reinício do servidor; tirar o acesso derruba a sessão do colega
+      await stop(srv); srv = await start();
+      assert.strictEqual(await d3.evaluate(async () => (await fetch('/api/doctor/vault/version', { headers: { 'X-Requested-With': 'escalas' } })).status), 200);
+      await d1.reload();
+      await d1.locator('.access-item', { hasText: 'b@x.com' }).locator('button:has-text("Tirar acesso")').click();
+      await d1.waitForSelector('.access-item:has-text("b@x.com") :text("Recusado")');
+      assert.strictEqual(await d3.evaluate(async () => (await fetch('/api/doctor/vault/version', { headers: { 'X-Requested-With': 'escalas' } })).status), 401);
 
       // sair no aparelho 1: esquece a chave do cofre neste aparelho
       await d1.click('#logoutBtn');
