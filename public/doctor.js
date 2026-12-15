@@ -814,6 +814,36 @@
       moreButton(a));
   }
 
+  /** Linha de uma aplicação dentro da página do paciente: data à esquerda, nota de cada escala à direita. */
+  function patientAppRow(a) {
+    const pending = isPending(a), lost = isLost(a);
+    const when = a.result ? (a.result.submittedAt ? new Date(a.result.submittedAt).getTime() : a.createdAt) : a.createdAt;
+    const d = new Date(when);
+    const date = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const how = a.kind === 'clin' ? 'preenchida por você' : a.result ? 'respondida pelo paciente'
+      : pending ? `link enviado · ${expiryText(a)}` : a.status === 'error' ? 'erro ao abrir o link' : 'link vencido sem resposta';
+    const badges = a.result
+      ? a.result.scales.map((sid) => {
+        if (!SCALES[sid]) return null;
+        let sc; try { sc = SCALES[sid].score(a.result.answers[sid] || {}); } catch { return null; }
+        const short = String(sc.headline).split(' — ')[0];
+        const txt = short.startsWith(SCALES[sid].short) ? short : `${SCALES[sid].short} ${short}`;
+        return el('span', { class: `badge l${sc.level || 0}`, title: String(sc.headline), text: txt.length > 24 ? txt.slice(0, 23) + '…' : txt });
+      }).filter(Boolean)
+      : [...a.scales.map((sid) => el('span', { class: 'badge l0', text: SCALES[sid] ? SCALES[sid].short : sid })),
+        el('span', { class: 'badge ' + (pending ? 'wait' : 'lost'), text: pending ? 'aguardando' : 'sem resposta' })];
+    const open = () => (a.result ? openResult(a.id) : openApp(a.id));
+    return el('div', {
+      class: 'row-item papp' + (openId === a.id ? ' sel' : ''), role: 'button', tabindex: '0',
+      'aria-label': `Aplicação de ${date} — ${a.result ? 'ver resultado' : 'ver link'}`,
+      onclick: open, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } },
+    },
+      el('span', { class: 'papp-when' }, el('span', { class: 'papp-date', text: date }), el('span', { class: 'papp-sub', text: `${time} · ${how}` })),
+      el('span', { class: 'papp-badges' }, badges),
+      moreButton(a));
+  }
+
   function renderInbox() {
     const list = $('list');
     const counts = Object.fromEntries(FILTERS.map(([id, , fn]) => [id, apps.filter(fn).length]));
@@ -1191,12 +1221,23 @@
       const nums = points.filter((x) => x.value !== null);
       const first = nums[0], last = nums[nums.length - 1];
       const delta = nums.length >= 2 ? last.value - first.value : null;
+      const lastPt = points[points.length - 1];
+      const head = lastPt.head.length > 52 ? lastPt.head.slice(0, 50) + '…' : lastPt.head;
       return el('div', { class: 'evo-row' },
-        el('div', { class: 'evo-name' }, el('strong', { text: SCALES[sid].short }), el('span', { class: 'muted small', text: points.length === 1 ? ' 1 aplicação' : ` ${points.length} aplicações` })),
-        nums.length >= 2 ? el('div', { class: 'evo-chart' }, sparkline(nums),
-          el('div', { class: 'evo-delta', text: `${fmtNum(first.value)} → ${fmtNum(last.value)} (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtNum(Math.abs(delta))})` })) : el('div', { class: 'evo-chart muted small', text: nums.length ? 'gráfico a partir da 2ª aplicação' : '' }),
-        el('div', { class: 'evo-points' }, points.slice(-6).map((x) => el('button', { class: `evo-pt badge l${x.level}`, type: 'button', title: x.head, onclick: () => openResult(x.id) },
-          el('span', { class: 'evo-date', text: fmtDate(x.at) }), ' ', x.short.length > 42 ? x.short.slice(0, 40) + '…' : x.short))));
+        el('div', { class: 'evo-name' }, el('strong', { text: SCALES[sid].short }),
+          el('span', { class: 'muted small', text: points.length === 1 ? '1 aplicação' : `${points.length} aplicações` })),
+        el('div', { class: 'evo-now' },
+          el('span', { class: 'evo-label', text: points.length === 1 ? 'Resultado' : 'Último resultado' }),
+          el('button', { class: `badge l${lastPt.level} evo-head`, type: 'button', title: 'Abrir este resultado', onclick: () => openResult(lastPt.id), text: head }),
+          el('span', { class: 'muted small', text: `em ${fmtDate(lastPt.at)}` })),
+        nums.length >= 2
+          ? el('div', { class: 'evo-chart' }, sparkline(nums),
+            el('div', { class: 'evo-delta', text: `${fmtNum(first.value)} → ${fmtNum(last.value)} (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmtNum(Math.abs(delta))})` }))
+          : el('div', { class: 'evo-chart evo-hint', text: 'O gráfico de evolução aparece a partir da 2ª aplicação.' }),
+        points.length >= 2 ? el('div', { class: 'evo-points' }, el('span', { class: 'evo-label', text: 'Aplicações' }),
+          points.slice(-8).map((x) => el('button', { class: `evo-pt l${x.level}`, type: 'button', title: x.head, onclick: () => openResult(x.id) },
+            el('span', { class: 'evo-score', text: x.short.length > 14 ? x.short.slice(0, 13) + '…' : x.short }),
+            el('span', { class: 'evo-date', text: fmtDate(x.at) })))) : null);
     });
     const sorted = [...p.apps].sort((x, y) => activity(y) - activity(x));
     const lastSelf = sorted.find((a) => a.kind !== 'clin');
@@ -1213,7 +1254,7 @@
           el('button', { class: 'btn ghost sm', type: 'button', onclick: () => renamePatient(p) }, 'Editar nome'))),
       rows.length ? el('div', { class: 'evo' }, rows) : el('div', { class: 'empty', text: 'Ainda não há resultados deste paciente.' }),
       el('div', { class: 'grp flush', text: 'Aplicações' }),
-      el('div', { class: 'rows patient-apps' }, sorted.map((a) => appRow(a, { noAvatar: true, title: a.scales.map((x) => (SCALES[x] ? SCALES[x].short : x)).join(' · ') })))));
+      el('div', { class: 'rows patient-apps' }, sorted.map(patientAppRow))));
     if (!quiet) { renderPatients(); window.scrollTo(0, 0); }
   }
 

@@ -653,3 +653,41 @@ body.has-nav .topbar .inner, body.has-nav #mainView { max-width: 1280px; }
   .row-item { padding: 10px 10px 10px 12px; }
 }
 @media print { .appnav, .list-pane, .back-mobile, .back-link, .more-btn, .detail-empty { display: none !important; } .split { display: block; } }
+
+/* página do paciente: evolução por escala e aplicações */
+.evo-row {
+  grid-template-columns: 110px minmax(200px, 1fr) 200px; grid-template-areas: "name now chart" ". pts pts";
+  row-gap: 10px; padding: 14px 0;
+}
+.evo-name { grid-area: name; display: flex; flex-direction: column; line-height: 1.25; }
+.evo-name strong { font-size: 1.05rem; }
+.evo-now { grid-area: now; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.evo-label { font-size: 0.72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #6b7774); }
+.evo-head { border: 0; cursor: pointer; font: inherit; font-size: 0.9rem; font-weight: 700; padding: 4px 10px; }
+.evo-head:hover { filter: brightness(0.96); }
+.evo-chart { grid-area: chart; }
+.evo-hint { font-size: 0.82rem; color: var(--muted, #6b7774); line-height: 1.35; }
+.evo-points { grid-area: pts; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.evo-points .evo-label { margin-right: 4px; }
+.evo-pt {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 64px; padding: 4px 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; text-align: center;
+}
+.evo-pt:hover { border-color: var(--accent); }
+.evo-pt .evo-score { font-weight: 800; font-size: 0.95rem; line-height: 1.2; }
+.evo-pt .evo-date { font-weight: 500; font-size: 0.72rem; color: var(--muted, #6b7774); }
+.evo-pt.l1 .evo-score { color: #4c6a1e; } .evo-pt.l2 .evo-score { color: #7a5a06; } .evo-pt.l3 .evo-score { color: var(--warn); } .evo-pt.l4 .evo-score { color: var(--danger); }
+.row-item.papp { padding: 12px 8px 12px 10px; }
+.papp-when { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.papp-date { font-weight: 700; color: var(--ink); }
+.papp-sub { font-size: 0.82rem; color: var(--muted, #6b7774); }
+.papp-badges { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.badge.wait { background: #fef3c7; color: #92400e; }
+.badge.lost { background: #f1f1f1; color: #6b6b6b; }
+@media (max-width: 760px) {
+  .evo-row { grid-template-columns: 1fr auto; grid-template-areas: "name chart" "now now" "pts pts"; }
+  .evo-chart svg { width: 120px; }
+  .row-item.papp { flex-wrap: wrap; }
+  .papp-when { width: auto; flex: 1; }
+  .papp-badges { order: 3; flex-basis: 100%; justify-content: flex-start; }
+}
