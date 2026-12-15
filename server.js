@@ -95,6 +95,24 @@ async function dropLink(id) {
   }
 }
 
+// O Redis é a fonte da verdade: durante um deploy ou ao acordar, duas instâncias podem coexistir,
+// e um link criado numa não estaria na memória da outra. Por isso, links são relidos do Redis.
+async function fetchLinks(ids) {
+  if (!PERSIST || !persistOk || !ids.length) return;
+  for (let i = 0; i < ids.length; i += 200) {
+    const batch = ids.slice(i, i + 200);
+    let vals;
+    try { [vals] = await redis([['MGET', ...batch.map((id) => KEY_PREFIX + id)]]); }
+    catch (err) { console.error('[persistência] falha ao ler links:', err.message); return; }
+    vals.forEach((v, j) => {
+      let link = null;
+      if (v) { try { link = JSON.parse(v); } catch {} }
+      if (link && link.expiresAt > Date.now()) links.set(batch[j], link);
+      else links.delete(batch[j]);
+    });
+  }
+}
+
 async function loadLinks() {
   const keys = [];
   let cursor = '0';
@@ -364,6 +382,7 @@ async function handleApi(req, res, pathname) {
 
   // ---------- Rotas do paciente (públicas, mas exigem o id secreto do link) ----------
   if ((m = pathname.match(/^\/api\/p\/([A-Za-z0-9_-]{10,64})$/))) {
+    await fetchLinks([m[1]]);
     const link = links.get(m[1]);
     if (!link || link.expiresAt < Date.now()) return sendJson(res, 404, { error: 'not_found' });
     if (method === 'GET') {
@@ -421,7 +440,8 @@ async function handleApi(req, res, pathname) {
 
   if (pathname === '/api/doctor/status' && method === 'POST') {
     const body = await readBody(req);
-    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 500) : [];
+    const ids = Array.isArray(body.ids) ? body.ids.slice(0, 500).filter((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{10,64}$/.test(x)) : [];
+    await fetchLinks(ids);
     const out = {};
     for (const id of ids) {
       const l = ownLink(id);
@@ -431,6 +451,7 @@ async function handleApi(req, res, pathname) {
   }
 
   if ((m = pathname.match(/^\/api\/doctor\/links\/([A-Za-z0-9_-]{10,64})$/))) {
+    await fetchLinks([m[1]]);
     const link = ownLink(m[1]);
     if (method === 'GET') {
       if (!link || !link.payload) return sendJson(res, 404, { error: 'not_found' });

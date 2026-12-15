@@ -471,7 +471,24 @@ console.log('✓ pontuação');
       assert.ok(!db.has('escalas:link:abcdefghijklmnop'), 'link apagado do Redis após o médico receber');
       const bad = await fetch(pb + '/api/doctor/status', { method: 'POST', body: '{"ids":[]}', headers: { ...H, Cookie: 'sid=' + encodeURIComponent('9999999999999.forjado') } });
       assert.strictEqual(bad.status, 401, 'cookie forjado é recusado');
-      console.log('✓ persistência (reinício do servidor)');
+      // durante um deploy, duas instâncias convivem: link criado na nova abre na antiga (e vice-versa)
+      const port2 = pport + 1;
+      const s2 = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...penv, PORT: String(port2) }, stdio: 'ignore' });
+      try {
+        const b2 = `http://localhost:${port2}`;
+        for (let i = 0; i < 50; i++) { try { await fetch(b2 + '/api/me'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+        const c2 = (await fetch(b2 + '/api/login', { method: 'POST', body: '{"password":"teste-123"}', headers: { 'Content-Type': 'application/json' } })).headers.get('set-cookie').split(';')[0];
+        await fetch(b2 + '/api/doctor/links', { method: 'POST', body: '{"scales":["gad7"],"id":"qrstuvwxyzabcdef"}', headers: { ...H, Cookie: c2 } });
+        const g1 = await fetch(pb + '/api/p/qrstuvwxyzabcdef');
+        assert.strictEqual(g1.status, 200, 'link criado em outra instância abre');
+        const s1 = await fetch(pb + '/api/p/qrstuvwxyzabcdef', { method: 'POST', body: '{"iv":"aaaaaaaaaaaaaaaa","ct":"cccccccccccccccccccc"}', headers: { 'Content-Type': 'application/json' } });
+        assert.strictEqual(s1.status, 200);
+        const st2 = await (await fetch(b2 + '/api/doctor/status', { method: 'POST', body: '{"ids":["qrstuvwxyzabcdef"]}', headers: { ...H, Cookie: c2 } })).json();
+        assert.deepStrictEqual(st2, { qrstuvwxyzabcdef: 'submitted' }, 'resposta recebida em outra instância aparece');
+        await fetch(pb + '/api/doctor/links/qrstuvwxyzabcdef', { method: 'DELETE', headers: H });
+        assert.ok(!db.has('escalas:link:qrstuvwxyzabcdef'));
+      } finally { await stop(s2); }
+      console.log('✓ persistência (reinício do servidor e duas instâncias)');
     } finally {
       await stop(srv);
     }
