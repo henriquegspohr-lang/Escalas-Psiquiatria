@@ -639,8 +639,43 @@ setInterval(() => {
   for (const [ip, f] of failedLogins) if (f.until < now) failedLogins.delete(ip);
 }, 60e3).unref();
 
-if (require.main === module) {
-  server.listen(PORT, () => console.log(`Escalas rodando em http://localhost:${PORT}`));
+// Mantém o serviço acordado no plano gratuito do Render, que "dorme" após 15 minutos sem acesso:
+// enquanto está no ar, o próprio servidor visita o seu endereço público a cada 10 minutos.
+// Ligado só no endereço principal, para que outro serviço feito deste mesmo repositório (ex.: o
+// endereço antigo) não fique acordado o mês todo gastando as horas gratuitas da conta.
+// KEEP_AWAKE=0 desliga; KEEP_AWAKE=1 liga em qualquer endereço do Render.
+const KEEP_AWAKE_HOST = 'escalaspsiq.onrender.com';
+const KEEP_AWAKE_MS = 10 * 60e3;
+function keepAwakeUrl(env = process.env) {
+  if (env.KEEP_AWAKE === '0') return null;
+  const host = String(env.RENDER_EXTERNAL_HOSTNAME || '').toLowerCase();
+  if (!host || !/^[a-z0-9.-]+$/.test(host)) return null;
+  if (host !== KEEP_AWAKE_HOST && env.KEEP_AWAKE !== '1') return null;
+  return `https://${host}/healthz`;
+}
+function startKeepAwake() {
+  const url = keepAwakeUrl();
+  if (!url) return;
+  let failing = false;
+  setInterval(async () => {
+    try {
+      const r = await fetch(url, { headers: { 'User-Agent': 'escalas-keepawake' }, signal: AbortSignal.timeout(30e3) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (failing) console.log('Manter acordado: voltou a funcionar.');
+      failing = false;
+    } catch (err) {
+      if (!failing) console.warn('Manter acordado: falhou (' + err.message + '). O cron externo continua como reserva.');
+      failing = true;
+    }
+  }, KEEP_AWAKE_MS).unref();
+  console.log('Manter acordado: ligado (' + url + ' a cada 10 min).');
 }
 
-module.exports = { server, ready };
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`Escalas rodando em http://localhost:${PORT}`);
+    startKeepAwake();
+  });
+}
+
+module.exports = { server, ready, keepAwakeUrl };
