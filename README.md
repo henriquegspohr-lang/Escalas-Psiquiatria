@@ -42,6 +42,14 @@ Cada escala exibe o aviso de direitos autorais do instrumento. Termos de uso e a
 > ⚠️ Sem o Redis (veja abaixo), links ainda não respondidos se perdem quando o servidor reinicia ou,
 > no plano gratuito do Render, quando ele "dorme" após 15 minutos sem acesso.
 
+### Manter acordado (plano gratuito do Render)
+
+No endereço principal (`escalaspsiq.onrender.com`), o próprio servidor visita `/healthz` a cada
+10 minutos enquanto está no ar, para não "dormir". Um cron externo (ex.: cron-job.org chamando
+`https://escalaspsiq.onrender.com/healthz`) continua útil como reserva, para acordá-lo se ele cair.
+Em outros endereços isso fica desligado, para não gastar as 750 horas gratuitas mensais da conta;
+`KEEP_AWAKE=1` liga e `KEEP_AWAKE=0` desliga.
+
 ## Rodar no computador (para testar)
 
 Precisa do [Node.js](https://nodejs.org) 18 ou mais recente. O projeto não tem dependências.

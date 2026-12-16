@@ -168,7 +168,14 @@ console.log('✓ pontuação');
     return;
   }
   process.env.DOCTOR_PASSWORD = 'teste-123';
-  const { server } = require('../server.js');
+  const { server, keepAwakeUrl } = require('../server.js');
+  // manter acordado: só no endereço principal, a menos que se peça
+  assert.strictEqual(keepAwakeUrl({}), null);
+  assert.strictEqual(keepAwakeUrl({ RENDER_EXTERNAL_HOSTNAME: 'escalaspsiq.onrender.com' }), 'https://escalaspsiq.onrender.com/healthz');
+  assert.strictEqual(keepAwakeUrl({ RENDER_EXTERNAL_HOSTNAME: 'escalaspsi.onrender.com' }), null, 'serviço antigo não fica acordado');
+  assert.strictEqual(keepAwakeUrl({ RENDER_EXTERNAL_HOSTNAME: 'escalaspsi.onrender.com', KEEP_AWAKE: '1' }), 'https://escalaspsi.onrender.com/healthz');
+  assert.strictEqual(keepAwakeUrl({ RENDER_EXTERNAL_HOSTNAME: 'escalaspsiq.onrender.com', KEEP_AWAKE: '0' }), null);
+  assert.strictEqual(keepAwakeUrl({ RENDER_EXTERNAL_HOSTNAME: 'x/../evil.com' }), null);
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}`;
   const shots = process.env.SHOTS || '.';
