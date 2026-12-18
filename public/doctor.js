@@ -392,6 +392,7 @@
   // ------------------------------------------------------------ grupos de escalas por área
   const SELF_GROUPS = [
     ['Humor e ansiedade', ['phq9', 'gad7', 'dass21', 'mdq', 'hcl32']],
+    ['Idosos', ['gds15']],
     ['Trauma e ansiedade social', ['pcl5', 'minispin']],
     ['Sono', ['epworth', 'stopbang']],
     ['TDAH', ['asrs18']],

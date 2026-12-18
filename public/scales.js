@@ -1980,6 +1980,60 @@
   };
 
 
+  // ---------------------------------------------------------------- GDS-15 (Yesavage et al., 1983; versão reduzida de Sheikh & Yesavage, 1986)
+  // Texto e chave de pontuação: Almeida OP, Almeida SA. Arq Neuropsiquiatr 1999;57(2B):421-6, Tabela 1.
+  // Pontua 1 a resposta "Não" nos itens 1, 5, 7, 11 e 13 e a resposta "Sim" nos demais.
+  const GDS_NAO = [1, 5, 7, 11, 13];
+  const GDS10 = [1, 2, 4, 5, 7, 8, 9, 12, 13, 15];
+  const gdsPoint = (k, v) => (GDS_NAO.includes(k) ? v === 0 : v === 1);
+  const gds15 = {
+    id: 'gds15',
+    name: 'GDS-15 — Escala de Depressão Geriátrica (versão reduzida, 15 itens)',
+    short: 'GDS-15',
+    topic: 'Depressão no idoso',
+    minutes: 3,
+    options: SIM_NAO,
+    sections: [
+      {
+        items: [
+          'Você está basicamente satisfeito com sua vida?',
+          'Você deixou muitos de seus interesses e atividades?',
+          'Você sente que sua vida está vazia?',
+          'Você se aborrece com frequência?',
+          'Você se sente de bom humor a maior parte do tempo?',
+          'Você tem medo que algum mal vá lhe acontecer?',
+          'Você se sente feliz a maior parte do tempo?',
+          'Você sente que sua situação não tem saída?',
+          'Você prefere ficar em casa a sair e fazer coisas novas?',
+          'Você se sente com mais problemas de memória do que a maioria?',
+          'Você acha maravilhoso estar vivo?',
+          'Você se sente um inútil nas atuais circunstâncias?',
+          'Você se sente cheio de energia?',
+          'Você acha que sua situação é sem esperanças?',
+          'Você sente que a maioria das pessoas está melhor que você?',
+        ].map((t) => ({ text: t })),
+      },
+    ],
+    source: 'Yesavage JA et al. J Psychiatr Res 1983;17:37-49; versão reduzida: Sheikh JI, Yesavage JA, 1986. Domínio público. Versão brasileira e chave de pontuação: Almeida OP, Almeida SA. Arq Neuropsiquiatr 1999;57(2B):421-6 (Tabela 1).',
+    isHighlighted: gdsPoint,
+    score(a) {
+      const pts = range(1, 15).filter((k) => a[k] !== undefined && gdsPoint(k, a[k]));
+      const n = pts.length;
+      const n10 = pts.filter((k) => GDS10.includes(k)).length;
+      const caso = n >= 6;
+      return {
+        headline: `${n} — ${caso ? 'Sugere depressão (rastreio positivo)' : 'Abaixo do ponto de corte'}`,
+        level: caso ? 3 : 0,
+        lines: [
+          `Respostas pontuadas: ${n} de 15${n ? ` (itens ${pts.join(', ')})` : ''}`,
+          `GDS-10 (itens 1, 2, 4, 5, 7, 8, 9, 12, 13 e 15): ${n10} de 10 — ponto de corte 4/5`,
+        ],
+        alerts: [],
+        legend: 'Ponto de corte 5/6 (não caso/caso): sensibilidade de 85,4% e especificidade de 73,9% para episódio depressivo maior (CID-10) (Almeida & Almeida, 1999). Pontua 1 a resposta "Não" nos itens 1, 5, 7, 11 e 13 e a resposta "Sim" nos demais. Os itens isolados são pouco estáveis; use o escore total. Rastreio: não substitui a avaliação clínica.',
+      };
+    },
+  };
+
   // ---------------------------------------------------------------- utilidades
   function range(a, b) {
     const out = [];
@@ -2492,10 +2546,10 @@
     source: 'Demerouti E, Bakker AB, Vardakou I, Kantas A. Eur J Psychol Assess 2003;19(1):12-23. Versão brasileira: Schuster MS, Dias VV. Oldenburg Burnout Inventory - validação de uma nova forma de mensurar Burnout no Brasil. Ciênc Saúde Coletiva 2018;23(2):553-62 (Tabela 4, modelo final).',
   };
 
-  const ORDER = ['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat'];
+  const ORDER = ['phq9', 'gad7', 'dass21', 'gds15', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat'];
   /** Escalas preenchidas pelo médico (nunca enviadas no link do paciente). */
   const CLIN_ORDER = ['cgi', 'hamd', 'madrs', 'hama', 'ymrs', 'bprs', 'cdss', 'ybocsc', 'cssrs'];
-  const SCALES = { phq9, gad7, dass21, pcl5, minispin, epworth, stopbang, whoqol, olbi, cdss, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
+  const SCALES = { phq9, gad7, dass21, gds15, pcl5, minispin, epworth, stopbang, whoqol, olbi, cdss, mdq, hcl32, asrs18, audit, assist, fagerstrom, toclista, ocir, cgi, hamd, madrs, hama, ymrs, bprs, ybocsc, cssrs, snap4, mchat };
 
   // Avisos de direitos autorais exibidos junto à fonte de cada escala.
   const COPYRIGHT = {
