@@ -3,7 +3,7 @@
 Site para o médico escolher escalas, gerar um link para o paciente e ver os resultados
 já pontuados, sem que nada fique salvo.
 
-**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, DASS-21, PCL-5, Mini-SPIN, Epworth, STOP-Bang, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R, WHOQOL-BREF, OLBI (burnout) e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
+**Escalas de autorrelato (link para o paciente):** PHQ-9, GAD-7, DASS-21, GDS-15 (idosos), PCL-5, Mini-SPIN, Epworth, STOP-Bang, MDQ, HCL-32, ASRS-18, AUDIT, ASSIST, Fagerström, Lista de Sintomas do TOC, OCI-R, WHOQOL-BREF, OLBI (burnout) e, para infância e adolescência (respondidas pelos pais), SNAP-IV e M-CHAT-R.
 
 **Escalas preenchidas pelo médico (na própria tela, sem link):** CGI, HAM-D 21, MADRS, HAM-A, YMRS, BPRS-18, Calgary (ECDE), Y-BOCS (entrevistador), C-SSRS (base de partida/triagem).
 
@@ -167,6 +167,7 @@ O cofre precisa do Upstash (seção acima) para não se perder quando o servidor
 | ASRS-18 (Mattos 2006) | Parte A = desatenção (A1–A9), Parte B = hiperatividade-impulsividade (B1–B9). Positivo a partir de "Algumas vezes" em A3, A4, A5, A9, B2, B7, B9; nos demais, a partir de "Frequentemente". ≥ 6 positivos em um domínio = diagnóstico possível. Rastreio de 6 itens (A4, A5, A6, A9, B1, B5): ≥ 4 = suspeito. |
 | Epworth (ESS-BR) | Soma de 8 itens (0–24): > 10 sugere sonolência diurna excessiva (Bertolazi 2009); gradação de Johns 11–12 leve · 13–15 moderada · 16–24 grave. |
 | STOP-Bang (versão BR oficial) | Conta os "sim" (0–8): 0–2 baixo · 3–4 intermediário · 5–8 alto; ou alto com ≥ 2 dos 4 iniciais + sexo masculino, IMC > 35 ou pescoço grosso. |
+| GDS-15 (Almeida & Almeida 1999) | Conta as respostas pontuadas (0–15): "Não" nos itens 1, 5, 7, 11 e 13, "Sim" nos demais. Corte 5/6 (≥ 6 sugere depressão). Mostra também a GDS-10 (corte 4/5). |
 | MDQ | Conta os "sim" da questão 1 (0–13). Corte brasileiro ≥ 8 (Castelo 2010). Mostra também o critério original (≥ 7 + mesmo período + problema moderado/grave). |
 | HCL-32 (VB) | Conta os "sim" (0–32). Corte brasileiro ≥ 18 (Soares 2010). |
 | AUDIT | Soma (0–40): 0–7 · 8–15 · 16–19 · ≥ 20 (zonas da OMS). Pulos do formulário: itens pulados valem 0. |

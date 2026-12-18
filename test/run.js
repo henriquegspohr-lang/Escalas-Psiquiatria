@@ -156,6 +156,20 @@ assert.match(E.SCALES.mchat.score(mc).headline, /^0 — Baixo risco/);
 assert.match(E.SCALES.mchat.score({ ...mc, 2: 1, 6: 0, 7: 0 }).headline, /^3 — Risco médio/);
 assert.ok(!E.SCALES.bdi2 && !E.SCALES.cars);
 for (const id of ['snap4', 'mchat']) assert.match(E.SCALES[id].name, /infantil/);
+// GDS-15 (Almeida & Almeida 1999): "Não" pontua nos itens 1, 5, 7, 11 e 13; corte 5/6
+{
+  const g = E.SCALES.gds15;
+  assert.strictEqual(E.countItems(g), 15);
+  const semDep = {}; for (let k = 1; k <= 15; k++) semDep[k] = [1, 5, 7, 11, 13].includes(k) ? 1 : 0;
+  assert.match(g.score(semDep).headline, /^0 — Abaixo do ponto de corte/);
+  const todosSim = {}; for (let k = 1; k <= 15; k++) todosSim[k] = 1;
+  assert.match(g.score(todosSim).headline, /^10 — Sugere depressão/);
+  assert.match(g.score(todosSim).lines[1], /GDS-10 .*: 6 de 10/);
+  const seis = { ...semDep, 2: 1, 3: 1, 4: 1, 6: 1, 8: 1, 9: 1 };
+  assert.match(g.score(seis).headline, /^6 — Sugere depressão/);
+  assert.match(g.score({ ...seis, 9: 0 }).headline, /^5 — Abaixo/);
+  assert.ok(g.isHighlighted(1, 0) && !g.isHighlighted(1, 1) && g.isHighlighted(2, 1));
+}
 console.log('✓ pontuação');
 
 // --- fluxo completo

@@ -22,7 +22,7 @@ const LINK_TTL_HOURS = Number(process.env.LINK_TTL_HOURS) || 168;
 const LOGIN_TTL_HOURS = 24 * 7;
 const MAX_LINKS = 2000;
 const MAX_BODY = 512 * 1024;
-const VALID_SCALES = new Set(['phq9', 'gad7', 'dass21', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat']);
+const VALID_SCALES = new Set(['phq9', 'gad7', 'dass21', 'gds15', 'pcl5', 'minispin', 'epworth', 'stopbang', 'mdq', 'hcl32', 'asrs18', 'audit', 'assist', 'fagerstrom', 'toclista', 'ocir', 'whoqol', 'olbi', 'snap4', 'mchat']);
 
 // Acesso ao painel do médico, em ordem de prioridade:
 //  1. Login com Google (GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET): uma conta por médico, só para os
